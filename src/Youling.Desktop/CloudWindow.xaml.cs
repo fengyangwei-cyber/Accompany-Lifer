@@ -15,6 +15,7 @@ public partial class CloudWindow : Window
         var p = CloudPreferences.Load();
         var exists = File.Exists(CloudPreferences.KeyFile);
         Enable.IsChecked = p.Enabled;
+        Speech.IsChecked = p.AllowSpeech;
         Voice.IsChecked = p.AllowVoice;
         Memory.IsChecked = p.AllowMemory;
         KeyLabel.Text = exists ? "API Key 已保存，留空保持原值" : "API Key";
@@ -63,7 +64,8 @@ public partial class CloudWindow : Window
                 try { CloudPreferences.Write(CloudPreferences.KeyFile, ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser)); }
                 finally { CryptographicOperations.ZeroMemory(bytes); Secret.Clear(); }
             }
-            var settings = new CloudPreferences(Enable.IsChecked == true, daily, monthly, Voice.IsChecked == true, Memory.IsChecked == true);
+            var settings = new CloudPreferences(Enable.IsChecked == true, daily, monthly, Voice.IsChecked == true,
+                Memory.IsChecked == true, Speech.IsChecked == true);
             CloudPreferences.Write(CloudPreferences.SettingsFile, JsonSerializer.SerializeToUtf8Bytes(settings));
             Close();
         }

@@ -1,8 +1,8 @@
 using System.IO.Pipes;
-using System.Speech.AudioFormat;
-using System.Speech.Recognition;
 using System.Text;
+using System.Text.RegularExpressions;
 using Youling.Contracts.Capabilities;
+using Youling.Infrastructure.Windows.Cloud;
 using Youling.Infrastructure.Windows.Audio;
 using Youling.Sense.Capabilities;
 
@@ -10,7 +10,8 @@ namespace Youling.Sense.Voice;
 
 public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioProcessingPipeline pipeline,
     LocalVoiceGate gate, string pipeName, Func<ReadOnlyMemory<byte>, string>? recognize = null,
-    VoiceGateRuntime? runtime = null)
+    VoiceGateRuntime? runtime = null,
+    Func<ReadOnlyMemory<byte>, CancellationToken, Task<string>>? recognizeAsync = null)
 {
     public async Task RunAsync(CancellationToken token)
     {
@@ -22,7 +23,7 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
             {
                 await pipe.WaitForConnectionAsync(token);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-                timeout.CancelAfter(TimeSpan.FromSeconds(20));
+                timeout.CancelAfter(TimeSpan.FromSeconds(55));
                 await RunOnceAsync(pipe, timeout.Token);
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException
@@ -124,7 +125,29 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
 
             if (leases.IsEmergencyStopped) return;
             var audio = buffer.AsMemory(0, length);
-            var text = length < 9600 ? "" : keyword != null ? RecognizeKeyword(audio, keyword) : (recognize ?? Recognize)(audio);
+            var text = "";
+            if (length >= 9_600)
+            {
+                try
+                {
+                    var transcript = recognize != null
+                        ? recognize(audio)
+                        : recognizeAsync != null
+                            ? await recognizeAsync(audio, token)
+                            : throw new DeepSeekSpeechException("not_configured", "云端语音尚未配置。");
+                    text = keyword == null ? transcript : MatchKeyword(transcript, keyword);
+                }
+                catch (DeepSeekSpeechException ex)
+                {
+                    await pipe.WriteAsync(Encoding.UTF8.GetBytes("err " + ex.Code + "\n"), token);
+                    return;
+                }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                {
+                    await pipe.WriteAsync("err timeout\n"u8.ToArray(), token);
+                    return;
+                }
+            }
             text = text.Replace('\r', ' ').Replace('\n', ' ').Trim();
             if (text.Length > 500 || leases.IsEmergencyStopped) return;
             await pipe.WriteAsync(Encoding.UTF8.GetBytes("ok " + text + "\n"), token);
@@ -132,32 +155,15 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
         finally { Array.Clear(buffer); }
     }
 
-    public static string Recognize(ReadOnlyMemory<byte> pcm) => Transcribe(pcm, null);
-    public static string RecognizeKeyword(ReadOnlyMemory<byte> pcm, string keyword) => Transcribe(pcm, keyword);
-
-    private static string Transcribe(ReadOnlyMemory<byte> pcm, string? keyword)
+    public static string MatchKeyword(string transcript, string keyword)
     {
-        var info = SpeechRecognitionEngine.InstalledRecognizers()
-            .FirstOrDefault(x => x.Culture.Name == "zh-CN") ?? throw new InvalidOperationException();
-        using var engine = new SpeechRecognitionEngine(info);
-        if (keyword == null) engine.LoadGrammar(new DictationGrammar());
-        else
-        {
-            var grammar = new GrammarBuilder { Culture = info.Culture };
-            grammar.Append(keyword);
-            engine.LoadGrammar(new Grammar(grammar));
-        }
-        var bytes = pcm.ToArray();
-        try
-        {
-            using var source = new MemoryStream(bytes, writable: false);
-            engine.SetInputToAudioStream(source, new SpeechAudioFormatInfo(48000,
-                AudioBitsPerSample.Sixteen, AudioChannel.Mono));
-            var result = engine.Recognize(TimeSpan.FromSeconds(10));
-            if (keyword != null)
-                return result is { Confidence: >= .60f } && result.Text.Replace(" ", "") == keyword ? keyword : "";
-            return result is { Confidence: >= 0.25f } ? result.Text : "";
-        }
-        finally { Array.Clear(bytes); }
+        var compact = Regex.Replace(transcript, @"[^\p{L}\p{N}]", "").Replace(" ", "");
+        var expected = Regex.Replace(keyword, @"[^\p{L}\p{N}]", "").Replace(" ", "");
+        if (compact.Contains(expected, StringComparison.OrdinalIgnoreCase)) return keyword;
+        // “绒”在短唤醒词里常被转写成同音字；只对默认名字做收窄的同音纠正。
+        if (expected == "你好小绒" && new[] { "你好小荣", "你好小容", "你好小蓉", "你好小融", "你好小榕", "你好小龙" }
+                .Any(alias => compact.Contains(alias, StringComparison.Ordinal)))
+            return keyword;
+        return "";
     }
 }

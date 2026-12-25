@@ -21,6 +21,8 @@ public partial class MainWindow
     private int _streamLength;
     private bool CloudReady => _dialogue != null && _preferences.UseModel && _cloud.Enabled &&
         File.Exists(CloudPreferences.KeyFile);
+    private bool CloudSpeechReady => _cloud.Enabled && _cloud.AllowSpeech &&
+        File.Exists(CloudPreferences.KeyFile);
     private CancellationTokenSource? _watch;
     private CancellationTokenSource? _preview;
     private Window? _confirmation;

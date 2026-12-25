@@ -44,16 +44,16 @@ public partial class MainWindow
     {
         if (_paused || _quiet || _safety || _live != null || !_preferences.AllowDictation ||
             DictationClient.Pipe is not { } pipe) return;
-        if (!CloudReady || !_cloud.AllowVoice)
+        if (!CloudReady || !_cloud.AllowVoice || !CloudSpeechReady)
         {
-            Feedback.Text = "请启用 DeepSeek 并允许发送连续对话的文字转写。";
+            Feedback.Text = "请启用 DeepSeek，并允许云端语音和连续对话文字转写。";
             return;
         }
         var keyword = "你好" + _preferences.Name;
-        var lead = wait ? $"先说「{keyword}」，看到正在听再提问。等候期间仅在本机匹配唤醒词。" : "";
-        var network = CloudReady ? "唤醒后的转写会自动发送给 DeepSeek 并计费。" : "仅本机处理。";
+        var lead = wait ? $"先说「{keyword}」，看到已唤醒再提问。等候唤醒时的短语音也会上传 DeepSeek 转写，用于在本机核对唤醒词。" : "";
+        var network = "短语音会发送给 DeepSeek 识别并按语音时长计费。";
         if (System.Windows.MessageBox.Show(this, lead + "本次最多 5 分钟，间歇使用麦克风，自动发送并朗读回复。" +
-            network + "请先确认周围的人同意。Esc 或点击结束对话可随时退出。", "开始语音陪伴？",
+            network + "请先确认周围的人同意。Esc 或点击结束对话可随时退出。朗读时点击停止或按 Esc 可打断。", "开始语音陪伴？",
             MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         if (_paused || _quiet || _closed) return;
         Interrupt();
@@ -74,7 +74,7 @@ public partial class MainWindow
                     if (_live != session) return;
                     _liveText = wait ? "等候「" + keyword + "」" : "正在听";
                     UpdateLiveStatus();
-                    Feedback.Text = wait ? "只在本机匹配唤醒词，未匹配的语音直接丢弃。" : "说「结束对话」退出，按 Esc 立即停止。";
+                    Feedback.Text = wait ? "DeepSeek 转写后只在本机核对唤醒词，未匹配内容不进入对话。" : "说「结束对话」退出，按 Esc 立即停止。";
                     Pose(PetExpression.Curious, PetMotionCue.Observe);
                     _ = RefreshPrivacyAsync();
                 }, session.Token, wait ? keyword : null);
@@ -102,7 +102,7 @@ public partial class MainWindow
                 _ = RefreshPrivacyAsync();
                 await RespondAsync(result, true);
                 if (_live != session || _closed) break;
-                await WaitForPlaybackAsync(pipe, session.Token);
+                await WaitForPlaybackAsync(session.Token);
                 await Task.Delay(350, session.Token);
             }
         }
@@ -122,24 +122,12 @@ public partial class MainWindow
         }
     }
 
-    private async Task WaitForPlaybackAsync(string pipe, CancellationToken token)
+    private async Task WaitForPlaybackAsync(CancellationToken token)
     {
         if (_prompt == null) return;
-        _liveText = "朗读中 · 说停一下";
+        _liveText = "朗读中 · 按 Esc 可停止";
         UpdateLiveStatus();
-        // 播放时仅允许本机短语识别，不将回声作为下一轮发给模型。
-        while (_prompt != null)
-        {
-            using var barge = CancellationTokenSource.CreateLinkedTokenSource(token);
-            var match = DictationClient.ListenAsync(pipe, Task.Delay(Timeout.Infinite, barge.Token),
-                () => { }, barge.Token, "停一下");
-            while (_prompt != null && !match.IsCompleted) await Task.Delay(75, token);
-            if (_prompt == null) barge.Cancel();
-            try
-            {
-                if (await match == "停一下") StopReading();
-            }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
-        }
+        // 播放期间不持续上传麦克风声音，避免把朗读回声当成下一轮或产生额外识别费用。
+        while (_prompt != null) await Task.Delay(75, token);
     }
 }

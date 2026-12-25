@@ -19,7 +19,6 @@ internal partial class PreferencesWindow : Window
         ReadAloud.IsChecked = p.ReadAloud;
         Dictation.IsChecked = p.AllowDictation;
         Volume.Value = p.Volume;
-        Rate.Value = p.Rate;
         Voices.ItemsSource = voices;
         Voices.SelectedIndex = voices.Length == 0 ? -1 : Math.Max(0, Array.IndexOf(voices, p.Voice));
         ReadAloud.IsEnabled = voices.Length > 0;
@@ -35,7 +34,7 @@ internal partial class PreferencesWindow : Window
         }
         Preferences = new(Nickname.Text.Trim(), Coat.SelectedIndex,
             Interval.SelectedIndex switch { 0 => 0, 1 => 60, _ => 30 },
-            ReadAloud.IsEnabled && ReadAloud.IsChecked == true, (int)Volume.Value, (int)Rate.Value,
+            ReadAloud.IsEnabled && ReadAloud.IsChecked == true, (int)Volume.Value, Preferences.Rate,
             Voices.SelectedItem as string ?? "", Dictation.IsChecked == true, Model.IsChecked == true);
         try { Preferences.Save(); DialogResult = true; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

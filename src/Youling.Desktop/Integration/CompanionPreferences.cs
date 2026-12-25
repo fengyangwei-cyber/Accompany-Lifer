@@ -18,7 +18,8 @@ internal sealed record CompanionPreferences(
             if (!File.Exists(FileName)) return new();
             var p = JsonSerializer.Deserialize<CompanionPreferences>(File.ReadAllText(FileName));
             if (p is { Name.Length: > 0 and <= 10, Coat: >= 0 and <= 2, Interval: 0 or 30 or 60,
-                Volume: >= 0 and <= 100, Rate: >= -5 and <= 5, Voice: not null } && p.Name.All(char.IsLetterOrDigit)) return p;
+                Volume: >= 0 and <= 100, Rate: >= -5 and <= 5, Voice: not null } &&
+                p.Name.All(char.IsLetterOrDigit)) return p;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
         return new(AllowDictation: false, UseModel: false);

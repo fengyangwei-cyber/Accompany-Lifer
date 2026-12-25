@@ -15,6 +15,7 @@
     <ProjectReference Include="..\Youling.Contracts\Youling.Contracts.csproj" />
     <ProjectReference Include="..\Youling.Domain\Youling.Domain.csproj" />
     <ProjectReference Include="..\Youling.Infrastructure.Local\Youling.Infrastructure.Local.csproj" />
+    <ProjectReference Include="..\Youling.Infrastructure.Windows\Youling.Infrastructure.Windows.csproj" />
     <ProjectReference Include="..\Youling.Renderer\Youling.Renderer.csproj" />
   </ItemGroup>
   <ItemGroup>
@@ -25,9 +26,6 @@
       <Link>assets\rigs\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="System.Speech" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="Youling.Desktop.Smoke" /></ItemGroup>
 </Project>

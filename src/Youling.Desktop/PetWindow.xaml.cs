@@ -127,7 +127,7 @@ public partial class PetWindow : Window
         AddPreview(menu, "开心玩耍", PetExpression.Happy, PetMotionCue.Play);
         AddPreview(menu, "困倦", PetExpression.Sleepy, PetMotionCue.Rest);
         AddPreview(menu, "认真", PetExpression.Serious, PetMotionCue.SeriousSit);
-        var talk = new WpfMenuItem { Header = "说话 · 本地转写" };
+        var talk = new WpfMenuItem { Header = "说话 · DeepSeek 转写" };
         talk.Click += (_, _) => TalkRequested?.Invoke();
         menu.Items.Add(talk);
         menu.Items.Add(new WpfSeparator());

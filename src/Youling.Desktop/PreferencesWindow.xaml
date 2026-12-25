@@ -31,10 +31,10 @@
    <Border Background="White" CornerRadius="16" Padding="18">
     <StackPanel>
      <CheckBox x:Name="Dictation" Content="允许点击说话或按住快捷键录入"/>
-     <TextBlock Text="单次最多 10 秒，本地转写，确认后发送。" FontSize="12" Margin="0,5,0,14" Foreground="#60776F"/>
+     <TextBlock Text="单次最多 10 秒，由 DeepSeek 云端转写，确认后发送。" FontSize="12" Margin="0,5,0,14" Foreground="#60776F"/>
      <CheckBox x:Name="ReadAloud" Content="自动朗读回复" Margin="0,0,0,12"/>
      <DockPanel><TextBlock Text="声音" Width="64" VerticalAlignment="Center"/><ComboBox x:Name="Voices" Padding="6"/></DockPanel>
-     <DockPanel Margin="0,14,0,0"><TextBlock Text="语速" Width="64"/><Slider x:Name="Rate" Minimum="-5" Maximum="5" IsSnapToTickEnabled="True"/></DockPanel>
+     <TextBlock Text="识别和朗读都由 DeepSeek 云端完成，与对话共用 API Key 和调用上限。自然音色会随文字和标点表达语气。" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="#60776F"/>
      <DockPanel Margin="0,14,0,0"><TextBlock Text="音量" Width="64"/><Slider x:Name="Volume" Minimum="0" Maximum="100"/></DockPanel>
     </StackPanel>
    </Border>

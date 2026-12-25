@@ -1,5 +1,6 @@
 using Youling.Contracts.Capabilities;
 using Youling.Infrastructure.Windows.Audio;
+using Youling.Infrastructure.Windows.Cloud;
 using Youling.Infrastructure.Windows.Screen;
 using Youling.Infrastructure.Windows.UiAutomation;
 using Youling.Sense.Capabilities;
@@ -50,6 +51,7 @@ var sceneEvidenceRuntime = new SceneEvidenceRuntime(
     windowObservationStore,
     sceneEvidenceEngine);
 var localVoiceGate = new LocalVoiceGate();
+using var cloudSpeech = new DeepSeekSpeechClient();
 var speechOutputInterruption = new SpeechOutputInterruptionController();
 var offlineSafetyEngine = new OfflineSafetyEngine();
 await using var voiceGateRuntime = new VoiceGateRuntime(
@@ -80,17 +82,18 @@ if (args is ["--dictation-self-test"])
         48000, System.Speech.AudioFormat.AudioBitsPerSample.Sixteen, System.Speech.AudioFormat.AudioChannel.Mono));
     const string phrase = "今天的天气很好";
     synth.Speak(phrase);
-    var result = DictationServer.Recognize(buffer.ToArray());
+    var result = await cloudSpeech.RecognizeAsync(buffer.ToArray(), default);
     var matched = result.TrimEnd('。', '.', '！') == phrase;
-    Console.WriteLine($"Offline Chinese synthesis / recognition round trip: {matched}.");
+    Console.WriteLine($"DeepSeek cloud speech recognition round trip: {matched}.");
     const string wake = "你好小绒";
     using var sample = new MemoryStream();
     synth.SetOutputToAudioStream(sample, new System.Speech.AudioFormat.SpeechAudioFormatInfo(
         48000, System.Speech.AudioFormat.AudioBitsPerSample.Sixteen, System.Speech.AudioFormat.AudioChannel.Mono));
     synth.Speak(wake);
-    var hit = DictationServer.RecognizeKeyword(sample.ToArray(), wake) == wake;
-    var rejected = DictationServer.RecognizeKeyword(buffer.ToArray(), wake) == "";
-    Console.WriteLine($"Keyword matched: {hit}, unrelated sentence ignored: {rejected}.");
+    var wakeText = await cloudSpeech.RecognizeAsync(sample.ToArray(), default);
+    var hit = DictationServer.MatchKeyword(wakeText, wake) == wake;
+    var rejected = DictationServer.MatchKeyword(result, wake) == "";
+    Console.WriteLine($"Keyword matched: {hit} ({wakeText}), unrelated sentence ignored: {rejected}.");
     return matched && hit && rejected ? 0 : 7;
 }
 
@@ -303,7 +306,8 @@ try
 {
     await Task.WhenAll(
         Youling.Infrastructure.Windows.Ipc.DictationClient.Pipe is { } voicePipe
-            ? new DictationServer(coordinator, audioPipeline, localVoiceGate, voicePipe, runtime: voiceGateRuntime).RunAsync(shutdown.Token)
+            ? new DictationServer(coordinator, audioPipeline, localVoiceGate, voicePipe,
+                runtime: voiceGateRuntime, recognizeAsync: cloudSpeech.RecognizeAsync).RunAsync(shutdown.Token)
             : Task.CompletedTask,
         Youling.Infrastructure.Windows.Ipc.SceneClient.Pipe is { } scenePipe
             ? new SceneServer(coordinator, windowObservationStore, sceneEvidenceEngine,

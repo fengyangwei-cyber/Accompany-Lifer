@@ -12,6 +12,7 @@ internal static class Program
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         if (Environment.GetCommandLineArgs() is [_, "--features", var photo]) return FeatureChecks.Run(photo);
+        if (Environment.GetCommandLineArgs() is [_, "--voice", var output]) return VoiceChecks.Run(output);
         var app = new App();
         app.InitializeComponent();
         var exitCode = 1;

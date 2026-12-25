@@ -1,6 +1,5 @@
 using System.IO;
 using System.Net.Http;
-using System.Speech.Synthesis;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -70,7 +69,7 @@ public partial class MainWindow
         LookButton.IsEnabled = CloudReady && !_paused && VoiceAvailable && !active;
         SceneButton.IsEnabled = VoiceAvailable && !_paused && !_quiet;
         LiveButton.IsEnabled = WakeButton.IsEnabled = MicButton.IsEnabled && !_quiet && !_safety;
-        ChatStatus.Text = _dictating ? "本机听写" : active ? "正在思考…" :
+        ChatStatus.Text = _dictating ? "DeepSeek 云端听写" : active ? "正在思考…" :
             _safety ? "本地支持" : CloudReady ? "DeepSeek 云端" : "云端未连接";
         FocusButton.IsEnabled = !_paused;
         UpdateFocus();
@@ -403,6 +402,6 @@ public partial class MainWindow
         StopScene();
         _frames.Stop();
         _dialogue?.Dispose();
-        _speaker?.Dispose();
+        StopReading();
     }
 }

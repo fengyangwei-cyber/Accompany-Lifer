@@ -9,20 +9,11 @@ namespace Youling.Gateway.Providers;
 
 public sealed class CloudBudget(string file)
 {
+    private readonly CloudUsageLedger _ledger = new(file);
     public void Record(DateTime now, CloudPreferences policy, long input = 0, long output = 0, bool reserve = true)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        using var gate = new FileStream(file + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        var day = now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var totals = File.Exists(file) ? JsonSerializer.Deserialize<UsageTotals>(File.ReadAllText(file)) : null;
-        if (totals == null || !totals.Date.StartsWith(day[..7], StringComparison.Ordinal))
-            totals = new(day, 0, 0, 0, 0);
-        if (totals.Date != day) totals = totals with { Date = day, Today = 0 };
-        if (reserve && (totals.Today >= policy.DailyLimit || totals.Month >= policy.MonthlyLimit))
-            throw new ProviderPermanentException("Quota reached.");
-        var increment = reserve ? 1 : 0;
-        CloudPreferences.Write(file, JsonSerializer.SerializeToUtf8Bytes(new UsageTotals(day,
-            totals.Today + increment, totals.Month + increment, totals.Input + input, totals.Output + output)));
+        try { _ledger.Record(now, policy, input, output, reserve); }
+        catch (InvalidOperationException) { throw new ProviderPermanentException("Quota reached."); }
     }
 }
 

@@ -1,5 +1,6 @@
 using Youling.Contracts.Capabilities;
 using Youling.Infrastructure.Windows.Audio;
+using Youling.Infrastructure.Windows.Cloud;
 using Youling.Infrastructure.Windows.Ipc;
 using Youling.Sense.Capabilities;
 using Youling.Sense.Capture;
@@ -95,5 +96,37 @@ public class DictationTests
         Assert.False(mic.IsCapturing);
         Assert.Equal(cancel, observed.IsEmpty);
         Assert.All(observed.ToArray(), b => Assert.Equal(0, b));
+    }
+
+    [Fact]
+    public async Task CloudFailureReturnsActionableCode_AfterMicrophoneIsReleased()
+    {
+        var mic = new FakeCaptureAdapter(CapabilityKind.Microphone);
+        await using var leases = new CapabilityLeaseCoordinator([mic], new SystemSenseClock());
+        await leases.InitializeAsync();
+        using var audio = new Audio();
+        var name = CapabilityPipeNames.CreateCurrentUserCapabilityPipe(Guid.NewGuid().ToString("N"));
+        var gate = new LocalVoiceGate();
+        var server = new DictationServer(leases, audio, gate, name, runtime: null,
+            recognizeAsync: (_, _) =>
+            {
+                Assert.False(mic.IsCapturing);
+                Assert.Equal(0, leases.ActiveLeaseCount);
+                throw new DeepSeekSpeechException("auth", "bad key");
+            });
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+        var running = server.RunAsync(stop.Token);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var transcript = DictationClient.ListenAsync(name, finish.Task, () =>
+        {
+            audio.ProcessMicrophone(Enumerable.Repeat(0.5f, 9600).ToArray());
+            finish.SetResult();
+        }, stop.Token);
+        var error = await Assert.ThrowsAsync<DictationCloudException>(() => transcript);
+        Assert.Equal("auth", error.Code);
+        stop.Cancel();
+        await running;
+        Assert.Equal(0, leases.ActiveLeaseCount);
+        Assert.False(mic.IsCapturing);
     }
 }
