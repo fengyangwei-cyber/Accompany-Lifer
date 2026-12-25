@@ -46,7 +46,8 @@ public partial class MainWindow
         };
         _frames.Start();
         UpdateHint();
-        VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
+        if (_preferences.ReadAloud)
+            VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
     }
 
     private void UpdateHint()
@@ -411,7 +412,8 @@ public partial class MainWindow
             _preferences.AllowDictation && VoiceAvailable ? () => StartDictation(true) : null);
         UpdateActions();
         UpdateHint();
-        VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
+        if (_preferences.ReadAloud)
+            VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
     }
 
     private void ShutdownCompanion()

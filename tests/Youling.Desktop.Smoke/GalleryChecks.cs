@@ -37,6 +37,11 @@ internal static class GalleryChecks
                 hatch.Close();
 
                 var db = Path.Combine(directory, "gallery-memories.db");
+                foreach (var suffix in new[] { "", "-wal", "-shm" })
+                {
+                    var stale = db + suffix;
+                    if (File.Exists(stale)) File.Delete(stale);
+                }
                 var store = new SqliteMemoryStore(db);
                 var service = new CompanionMemoryService(store);
                 await service.InitializeAsync();

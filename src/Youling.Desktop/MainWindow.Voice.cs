@@ -153,6 +153,7 @@ public partial class MainWindow
             Feedback.Text = "请先在 DeepSeek 设置中启用云端语音朗读。";
             return;
         }
+        VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
         var session = BeginSpeechStream();
         if (session != null) CompleteSpeechStream(session, ReplyBody.Text);
     }

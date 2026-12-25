@@ -35,6 +35,17 @@ public partial class MemoryJournalWindow : Window
     {
         await _memories.InitializeAsync();
         await RefreshAsync();
+        var today = DateTimeOffset.Now.Date;
+        var savedToday = (DiaryPicker.ItemsSource as IEnumerable<DiaryEntry>)?.FirstOrDefault(
+            diary => diary.PeriodStart.ToLocalTime().Date == today);
+        if (savedToday != null)
+        {
+            DiaryPicker.SelectedItem = savedToday;
+        }
+        else
+        {
+            await PreviewTodayAsync();
+        }
     }
 
     private async void AddMemory_Click(object sender, RoutedEventArgs e)
@@ -111,6 +122,11 @@ public partial class MemoryJournalWindow : Window
 
     private async void PreviewDiary_Click(object sender, RoutedEventArgs e)
     {
+        await PreviewTodayAsync();
+    }
+
+    private async Task PreviewTodayAsync()
+    {
         var localNow = DateTimeOffset.Now;
         var start = new DateTimeOffset(localNow.Date, localNow.Offset);
         _preview = await _memories.PreviewDiaryAsync(
@@ -127,6 +143,7 @@ public partial class MemoryJournalWindow : Window
         DiaryBox.Text = _preview.Body;
         DiaryBox.IsReadOnly = false;
         SaveButton.IsEnabled = true;
+        ExportButton.IsEnabled = false;
         DiaryBox.Focus();
     }
 

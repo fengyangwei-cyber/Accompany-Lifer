@@ -41,7 +41,8 @@ public partial class MainWindow
         new CloudWindow { Owner = this }.ShowDialog();
         _cloud = CloudPreferences.Load();
         UpdateActions();
-        VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
+        if (_preferences.ReadAloud)
+            VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
         Feedback.Text = CloudReady ? "已选择 DeepSeek，发送新消息时会连接云端。" : "云端未启用，请检查密钥和 AI 对话设置。";
     }
 
