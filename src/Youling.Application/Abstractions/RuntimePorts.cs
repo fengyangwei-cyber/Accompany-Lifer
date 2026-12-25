@@ -1,3 +1,4 @@
+using Youling.Application.Policy;
 using Youling.Contracts.Decisions;
 using Youling.Contracts.Sensing;
 
@@ -20,6 +21,7 @@ public interface IPolicyEngine
 {
     ValueTask<PolicyDecision> DecideAsync(
         IntentCandidate candidate,
+        PolicyContext context,
         CancellationToken cancellationToken);
 }
 

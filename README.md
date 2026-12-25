@@ -32,6 +32,14 @@ dotnet build .\Youling.slnx
 dotnet run --project .\src\Youling.Desktop
 ```
 
+启动透明桌宠表面技术尖刺：
+
+```powershell
+dotnet run --project .\src\Youling.Desktop -- --pet-probe
+```
+
+当前实现与验证进度见 [成员 A 开发记录](docs/开发/成员A开发记录.md)。
+
 模型和供应商尚未冻结。不要为了跑通界面而把密钥、个人屏幕、语音或真实聊天数据提交进仓库。
 
 ## 远端

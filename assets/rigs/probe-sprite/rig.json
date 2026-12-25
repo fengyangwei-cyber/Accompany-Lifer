@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "rigId": "probe-sprite-v1",
+  "petId": "probe-pet",
+  "canvasWidth": 512,
+  "canvasHeight": 512,
+  "identityFeatures": [
+    "蓝灰色身体",
+    "右侧橙色补丁",
+    "不对称长耳朵",
+    "旧纽扣眼睛"
+  ],
+  "bones": [
+    {
+      "id": "root",
+      "parentId": null,
+      "bindPose": { "x": 256, "y": 432, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 },
+      "depth": 0
+    },
+    {
+      "id": "body",
+      "parentId": "root",
+      "bindPose": { "x": 0, "y": -112, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 },
+      "depth": 1
+    },
+    {
+      "id": "head",
+      "parentId": "body",
+      "bindPose": { "x": 0, "y": -108, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 },
+      "depth": 2
+    },
+    {
+      "id": "earLeft",
+      "parentId": "head",
+      "bindPose": { "x": -42, "y": -76, "scaleX": 1, "scaleY": 1, "rotationDegrees": -8, "alpha": 1 },
+      "depth": 2
+    },
+    {
+      "id": "earRight",
+      "parentId": "head",
+      "bindPose": { "x": 48, "y": -86, "scaleX": 1, "scaleY": 1, "rotationDegrees": 14, "alpha": 1 },
+      "depth": 2
+    },
+    {
+      "id": "face",
+      "parentId": "head",
+      "bindPose": { "x": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 },
+      "depth": 3
+    }
+  ],
+  "parts": [
+    { "id": "body", "assetPath": "parts/body.svg", "boneId": "body", "zIndex": 10 },
+    { "id": "ear-left", "assetPath": "parts/ear-left.svg", "boneId": "earLeft", "zIndex": 5 },
+    { "id": "ear-right", "assetPath": "parts/ear-right.svg", "boneId": "earRight", "zIndex": 5 },
+    { "id": "head", "assetPath": "parts/head.svg", "boneId": "head", "zIndex": 20 },
+    { "id": "face", "assetPath": "parts/face.svg", "boneId": "face", "zIndex": 30, "expressionGroup": "face" },
+    { "id": "patch", "assetPath": "parts/patch.svg", "boneId": "body", "zIndex": 15, "expressionGroup": "identity" }
+  ],
+  "expressions": [ "neutral", "curious", "happy", "sleepy", "worried", "focused", "serious", "caring" ],
+  "animations": [
+    {
+      "id": "idle",
+      "loop": true,
+      "tracks": [
+        { "boneId": "body", "keyframes": [
+        { "timeSeconds": 0, "transform": { "x": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 } },
+        { "timeSeconds": 1.5, "transform": { "x": 0, "y": 0, "scaleX": 1.015, "scaleY": 0.99, "rotationDegrees": 0.5, "alpha": 1 } },
+        { "timeSeconds": 3, "transform": { "x": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 } }
+        ] }
+      ]
+    },
+    {
+      "id": "observe",
+      "loop": true,
+      "tracks": [
+        { "boneId": "head", "keyframes": [
+        { "timeSeconds": 0, "transform": { "x": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 } },
+        { "timeSeconds": 1.2, "transform": { "x": 6, "y": -4, "scaleX": 1, "scaleY": 1, "rotationDegrees": 4, "alpha": 1 } },
+        { "timeSeconds": 2.4, "transform": { "x": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 } }
+        ] }
+      ]
+    },
+    {
+      "id": "play",
+      "loop": true,
+      "tracks": [
+        { "boneId": "root", "keyframes": [
+        { "timeSeconds": 0, "transform": { "x": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 } },
+        { "timeSeconds": 0.25, "transform": { "x": 0, "y": -14, "scaleX": 0.97, "scaleY": 1.04, "rotationDegrees": -3, "alpha": 1 } },
+        { "timeSeconds": 0.5, "transform": { "x": 0, "y": 0, "scaleX": 1.03, "scaleY": 0.97, "rotationDegrees": 3, "alpha": 1 } }
+        ] }
+      ]
+    },
+    {
+      "id": "sleepy",
+      "loop": true,
+      "tracks": [
+        { "boneId": "body", "keyframes": [
+        { "timeSeconds": 0, "transform": { "x": 0, "y": 2, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 } },
+        { "timeSeconds": 2.5, "transform": { "x": 0, "y": 5, "scaleX": 1.01, "scaleY": 0.98, "rotationDegrees": -1, "alpha": 1 } },
+        { "timeSeconds": 5, "transform": { "x": 0, "y": 2, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 } }
+        ] }
+      ]
+    },
+    {
+      "id": "serious",
+      "loop": false,
+      "tracks": [
+        { "boneId": "root", "keyframes": [
+        { "timeSeconds": 0, "transform": { "x": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 } },
+        { "timeSeconds": 0.8, "transform": { "x": 0, "y": -4, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 } }
+        ] }
+      ]
+    },
+    {
+      "id": "talk",
+      "loop": true,
+      "tracks": [
+        { "boneId": "face", "keyframes": [
+        { "timeSeconds": 0, "transform": { "x": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 } },
+        { "timeSeconds": 0.18, "transform": { "x": 0, "y": -1, "scaleX": 1, "scaleY": 1.02, "rotationDegrees": 0, "alpha": 1 } },
+        { "timeSeconds": 0.36, "transform": { "x": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotationDegrees": 0, "alpha": 1 } }
+        ] }
+      ]
+    }
+  ],
+  "behaviorEffects": [
+    { "id": "algorithm-star", "mementoKind": "algorithm_growth", "animationId": "play", "partId": "patch", "xOffset": 8, "yOffset": -6 },
+    { "id": "comfort-cloth", "mementoKind": "comfort_words", "animationId": "idle", "partId": "body", "xOffset": 0, "yOffset": -2 }
+  ]
+}
+

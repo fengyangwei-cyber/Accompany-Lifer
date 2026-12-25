@@ -1,0 +1,248 @@
+using Youling.Application.Memory;
+using Youling.Domain.Memory;
+using Youling.Infrastructure.Local.Memory;
+
+namespace Youling.Tests.Memory;
+
+public sealed class CompanionMemoryServiceTests : IDisposable
+{
+    private static readonly Guid PetId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    private static readonly DateTimeOffset Now = new(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+    private readonly string _directory = Path.Combine(
+        Path.GetTempPath(),
+        "youling-memory-tests",
+        Guid.NewGuid().ToString("N"));
+
+    [Fact]
+    public async Task ExplicitMemory_RoundTripsThroughSqliteAndPromptContext()
+    {
+        var service = await CreateServiceAsync();
+
+        var memory = await service.RememberExplicitlyAsync(
+            PetId,
+            MemoryKind.Preference,
+            "蓝色的布让我安心",
+            "用户说蓝色的小布会让它安静下来。",
+            "manual-note",
+            expiresAt: null,
+            MemorySensitivity.Ordinary,
+            Now);
+        var context = await service.BuildPromptContextAsync(PetId, Now.AddMinutes(1));
+
+        Assert.Single(context);
+        Assert.Equal(memory.Id, context[0].Id);
+        Assert.Equal("蓝色的布让我安心", context[0].Title);
+    }
+
+    [Fact]
+    public async Task DisabledMention_RemainsVisibleInStorageButNeverEntersPrompt()
+    {
+        var service = await CreateServiceAsync();
+        var store = Store();
+        await StoreServiceWith(store).InitializeAsync();
+        var memory = await StoreServiceWith(store).RememberExplicitlyAsync(
+            PetId,
+            MemoryKind.Relationship,
+            "昵称",
+            "用户希望被叫作小满。",
+            null,
+            null,
+            MemorySensitivity.Ordinary,
+            Now);
+        var serviceWithSameStore = StoreServiceWith(store);
+
+        var updated = await serviceWithSameStore.SetMentionEnabledAsync(memory.Id, false);
+
+        Assert.NotNull(updated);
+        Assert.True(updated.MentionDisabled);
+        Assert.Empty(await serviceWithSameStore.BuildPromptContextAsync(PetId, Now));
+        Assert.Single(await store.ListMemoriesAsync(PetId, includeMentionDisabled: true, CancellationToken.None));
+        _ = service;
+    }
+
+    [Fact]
+    public async Task Proposal_OnlyBecomesMemoryAfterExplicitAcceptance()
+    {
+        var service = await CreateServiceAsync();
+        var proposal = new MemoryProposal(
+            PetId,
+            MemoryKind.ComfortWords,
+            "慢慢来，我在呢",
+            "用户教过这句话，希望疲惫时也被这样安慰。",
+            "conversation-42",
+            Now);
+        Assert.Empty(await service.BuildPromptContextAsync(PetId, Now));
+
+        var memory = await service.AcceptProposalAsync(proposal, null, Now.AddSeconds(1));
+
+        Assert.Equal(MemorySourceKind.UserApprovedProposal, memory.SourceKind);
+        Assert.Single(await service.BuildPromptContextAsync(PetId, Now.AddSeconds(2)));
+    }
+
+    [Fact]
+    public async Task ExpiredMemory_IsExcludedFromPromptButDeletionStillAvailable()
+    {
+        var service = await CreateServiceAsync();
+        var memory = await service.RememberExplicitlyAsync(
+            PetId,
+            MemoryKind.SharedEvent,
+            "临时约定",
+            "今天一起完成一道题。",
+            null,
+            Now.AddHours(1),
+            MemorySensitivity.Ordinary,
+            Now);
+
+        Assert.Single(await service.BuildPromptContextAsync(PetId, Now.AddMinutes(30)));
+        Assert.Empty(await service.BuildPromptContextAsync(PetId, Now.AddHours(2)));
+        Assert.True(await service.ForgetAsync(memory.Id));
+    }
+
+    [Fact]
+    public async Task Memento_IsBehavioralRatherThanStaticBadge()
+    {
+        var service = await CreateServiceAsync();
+        var memory = await service.RememberExplicitlyAsync(
+            PetId,
+            MemoryKind.AlgorithmGrowth,
+            "一起解决空数组",
+            "用户自己处理了空数组边界。",
+            null,
+            null,
+            MemorySensitivity.Ordinary,
+            Now);
+
+        var memento = await service.CreateMementoAsync(memory, Now.AddMinutes(1));
+
+        Assert.Equal(MementoKind.Star, memento.Kind);
+        Assert.Equal(MementoBehaviorType.PlayWith, memento.Behavior.Type);
+        Assert.Equal("roll-star", memento.Behavior.Value);
+    }
+
+    [Fact]
+    public async Task DeletingSourceMemory_CascadesMementoAndWithdrawsDiary()
+    {
+        var service = await CreateServiceAsync();
+        var memory = await service.RememberExplicitlyAsync(
+            PetId,
+            MemoryKind.UnspokenSentence,
+            "没发出去的半句话",
+            "我先停一下，等准备好再说。",
+            null,
+            null,
+            MemorySensitivity.Sensitive,
+            Now);
+        await service.CreateMementoAsync(memory, Now.AddMinutes(1));
+        var preview = await service.PreviewDiaryAsync(
+            PetId,
+            Now.AddHours(-1),
+            Now.AddHours(1),
+            Now.AddMinutes(2));
+        Assert.Single(preview.Sources);
+        await service.SaveDiaryAsync(preview, userEditedBody: null, Now.AddMinutes(3));
+        Assert.Single(await service.ListMementosAsync(PetId));
+        Assert.Single(await service.ListDiariesAsync(PetId));
+
+        var deleted = await service.ForgetAsync(memory.Id);
+
+        Assert.True(deleted);
+        Assert.Empty(await service.ListMementosAsync(PetId));
+        Assert.Empty(await service.ListDiariesAsync(PetId));
+        Assert.Null(await StoreServiceWith(Store()).UpdateContentAsync(memory.Id, "x", "y", Now));
+    }
+
+    [Fact]
+    public async Task DiaryPreview_DisclosesSourcesAndSupportsUserEditedText()
+    {
+        var service = await CreateServiceAsync();
+        await service.RememberExplicitlyAsync(
+            PetId,
+            MemoryKind.SharedEvent,
+            "一起听歌",
+            "没有完成任务，只是一起听了很久音乐。",
+            null,
+            null,
+            MemorySensitivity.Ordinary,
+            Now);
+
+        var preview = await service.PreviewDiaryAsync(
+            PetId,
+            Now.AddHours(-1),
+            Now.AddHours(1),
+            Now.AddMinutes(1));
+        var entry = await service.SaveDiaryAsync(preview, "这是我自己改过的一句话。", Now.AddMinutes(2));
+
+        Assert.Single(preview.Sources);
+        Assert.Contains("一起听歌", preview.Body);
+        Assert.True(entry.IsUserEdited);
+        Assert.Equal("这是我自己改过的一句话。", entry.Body);
+        Assert.Single(await service.ListDiariesAsync(PetId));
+        Assert.True(await service.DeleteDiaryAsync(entry.Id));
+    }
+
+    [Fact]
+    public async Task QuietDayDiary_DoesNotInventProductivityOrDiagnosis()
+    {
+        var service = await CreateServiceAsync();
+
+        var preview = await service.PreviewDiaryAsync(
+            PetId,
+            Now.Date,
+            Now.Date.AddDays(1),
+            Now);
+
+        Assert.Empty(preview.Sources);
+        Assert.Contains("没有要求今天一定要发生什么", preview.Body);
+        Assert.DoesNotContain("效率", preview.Body);
+        Assert.DoesNotContain("诊断", preview.Body);
+    }
+
+    [Fact]
+    public async Task MemoryPocket_FindsOnlySavedReferencesAndAllowsDeletion()
+    {
+        var store = Store();
+        var memories = StoreServiceWith(store);
+        await memories.InitializeAsync();
+        var pocket = new MemoryPocketService(store);
+        var note = await pocket.PutAsync(
+            PetId,
+            MemoryPocketKind.Text,
+            "周末想看的书",
+            "《献给阿尔吉侬的花束》",
+            Now);
+        await pocket.PutAsync(
+            PetId,
+            MemoryPocketKind.FileReference,
+            "方案草稿",
+            @"C:\notes\plan.md",
+            Now.AddMinutes(1));
+
+        var matches = await pocket.FindAsync(PetId, "阿尔吉侬");
+
+        Assert.Single(matches);
+        Assert.Equal(note.Id, matches[0].Id);
+        Assert.Equal(2, (await pocket.ListAsync(PetId)).Count);
+        Assert.True(await pocket.RemoveAsync(note.Id));
+        Assert.Single(await pocket.ListAsync(PetId));
+    }
+
+    private async Task<CompanionMemoryService> CreateServiceAsync()
+    {
+        var service = StoreServiceWith(Store());
+        await service.InitializeAsync();
+        return service;
+    }
+
+    private SqliteMemoryStore Store() =>
+        new(Path.Combine(_directory, "memories.db"));
+
+    private static CompanionMemoryService StoreServiceWith(SqliteMemoryStore store) => new(store);
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_directory))
+        {
+            Directory.Delete(_directory, recursive: true);
+        }
+    }
+}

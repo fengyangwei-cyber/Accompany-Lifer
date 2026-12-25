@@ -1,0 +1,29 @@
+<Window x:Class="Youling.Desktop.PetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="有灵透明表面尖刺"
+        Width="220"
+        Height="220"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowActivated="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStyle="None">
+    <Grid>
+        <Image x:Name="SurfaceImage"
+               Cursor="Hand"
+               MouseLeftButtonDown="Body_MouseLeftButtonDown"
+               MouseRightButtonUp="Surface_MouseRightButtonUp"
+               Stretch="Fill" />
+        <TextBlock Margin="0,0,0,8"
+                   VerticalAlignment="Bottom"
+                   Foreground="#6A4B3A"
+                   FontSize="11"
+                   IsHitTestVisible="False"
+                   Text="拖动 · 右键菜单 · 空白穿透"
+                   TextAlignment="Center" />
+    </Grid>
+</Window>
+

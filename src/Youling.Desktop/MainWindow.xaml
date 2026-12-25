@@ -26,7 +26,43 @@
             <TextBlock Margin="0,12,0,0"
                        Foreground="#666666"
                        TextWrapping="Wrap"
-                       Text="感知、语音、安全适配、动作渲染和模型网关仍需按分工文档逐步实现。所有采集默认关闭。" />
+                       Text="当前可验证本地透明表面的逐像素命中与点击穿透。感知、语音、安全适配和模型网关仍需按分工文档逐步实现，所有采集默认关闭。" />
+            <TextBlock Margin="0,24,0,8"
+                       FontSize="15"
+                       FontWeight="SemiBold"
+                       Text="控制状态（仅保存用户意图，不伪造采集已开启）" />
+            <TextBlock x:Name="ControlStatusText"
+                       Margin="0,0,0,12"
+                       Foreground="#8A4B2A"
+                       Text="正在读取本地控制状态…" />
+            <WrapPanel>
+                <Button Margin="0,0,10,10"
+                        Padding="16,9"
+                        Click="PauseFifteenMinutes_Click"
+                        Content="立即安静 15 分钟" />
+                <Button Margin="0,0,10,10"
+                        Padding="16,9"
+                        Click="PauseOneHour_Click"
+                        Content="暂停 1 小时" />
+                <Button Margin="0,0,10,10"
+                        Padding="16,9"
+                        Click="ToggleQuiet_Click"
+                        Content="立即安静 / 恢复主动" />
+                <Button Margin="0,0,10,10"
+                        Padding="16,9"
+                        Click="Resume_Click"
+                        Content="结束暂停" />
+            </WrapPanel>
+            <Button Margin="0,20,0,0"
+                    Padding="18,10"
+                    HorizontalAlignment="Left"
+                    Click="OpenPetProbe_Click"
+                    Content="打开透明桌宠表面验证" />
+            <Button Margin="0,12,0,0"
+                    Padding="18,10"
+                    HorizontalAlignment="Left"
+                    Click="OpenMemoryJournal_Click"
+                    Content="打开记忆与共同日记" />
         </StackPanel>
 
         <TextBlock Grid.Row="2"
