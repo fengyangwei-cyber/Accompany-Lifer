@@ -1,4 +1,5 @@
 using Youling.Contracts.Sensing;
+using Youling.Infrastructure.Windows.UiAutomation;
 
 namespace Youling.Infrastructure.Windows.Screen;
 
@@ -6,7 +7,8 @@ internal sealed class WindowsWindowEvidenceSession(
     IWindowSnapshotProvider snapshotProvider,
     WindowEvidencePolicy policy,
     WindowEvidenceCaptureOptions options,
-    IWindowEvidenceClock clock) : IWindowsWindowEvidenceSession
+    IWindowEvidenceClock clock,
+    IUiAutomationProbeClient? probeClient = null) : IWindowsWindowEvidenceSession
 {
     private readonly IWindowSnapshotProvider _snapshotProvider =
         snapshotProvider ?? throw new ArgumentNullException(nameof(snapshotProvider));
@@ -14,6 +16,7 @@ internal sealed class WindowsWindowEvidenceSession(
         policy ?? throw new ArgumentNullException(nameof(policy));
     private readonly IWindowEvidenceClock _clock =
         clock ?? throw new ArgumentNullException(nameof(clock));
+    private readonly IUiAutomationProbeClient? _probeClient = probeClient;
     private readonly WindowEvidenceCaptureOptions _options = Validate(options);
     private CancellationTokenSource? _cancellation;
     private Task? _runTask;
@@ -89,6 +92,45 @@ internal sealed class WindowsWindowEvidenceSession(
             var windowChanged = lastSnapshot is null
                 || lastSnapshot.WindowHandle != snapshot.WindowHandle
                 || lastSnapshot.ProcessId != snapshot.ProcessId;
+            var uiAutomationAvailability =
+                UiAutomationObservationAvailability.NotRequested;
+            bool? containsPasswordField = null;
+            if (windowChanged
+                && decision.Disposition == WindowPolicyDisposition.AllowFutureCapture
+                && _probeClient is not null)
+            {
+                var probe = await _probeClient
+                    .ProbeAsync(snapshot.WindowHandle, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                uiAutomationAvailability = probe.Status switch
+                {
+                    UiAutomationProbeStatus.Ok =>
+                        UiAutomationObservationAvailability.Available,
+                    UiAutomationProbeStatus.NoElement =>
+                        UiAutomationObservationAvailability.NoElement,
+                    UiAutomationProbeStatus.AccessDenied =>
+                        UiAutomationObservationAvailability.AccessDenied,
+                    UiAutomationProbeStatus.TimedOut =>
+                        UiAutomationObservationAvailability.TimedOut,
+                    _ => UiAutomationObservationAvailability.Unavailable
+                };
+                containsPasswordField = probe.Status == UiAutomationProbeStatus.Ok
+                    ? probe.ContainsPasswordField
+                    : null;
+                var passwordFieldDetected =
+                    probe.Status == UiAutomationProbeStatus.Ok
+                    && probe.ContainsPasswordField;
+                if (probe.Status != UiAutomationProbeStatus.Ok
+                    || passwordFieldDetected)
+                {
+                    decision = new(
+                        WindowPolicyDisposition.Block,
+                        passwordFieldDetected
+                            ? WindowSensitivityReason.PasswordField
+                            : WindowSensitivityReason.UiAutomationUnavailable);
+                }
+            }
+
             var sensitivityChanged = lastDecision != decision;
             var heartbeatDue = now - lastEmittedAt >= _options.HeartbeatInterval;
             if (!windowChanged && !sensitivityChanged && !heartbeatDue)
@@ -107,7 +149,9 @@ internal sealed class WindowsWindowEvidenceSession(
                 decision.Disposition == WindowPolicyDisposition.Block
                     ? WindowCaptureDisposition.Blocked
                     : WindowCaptureDisposition.AllowedForFutureCapture,
-                now.Add(_options.ObservationTtl));
+                now.Add(_options.ObservationTtl),
+                uiAutomationAvailability,
+                containsPasswordField);
             lastSnapshot = snapshot;
             lastDecision = decision;
             lastEmittedAt = now;

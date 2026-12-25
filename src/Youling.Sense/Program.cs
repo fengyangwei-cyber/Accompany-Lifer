@@ -1,12 +1,34 @@
 using Youling.Contracts.Capabilities;
 using Youling.Infrastructure.Windows.Audio;
 using Youling.Infrastructure.Windows.Screen;
+using Youling.Infrastructure.Windows.UiAutomation;
 using Youling.Sense.Capabilities;
 using Youling.Sense.Audio;
 using Youling.Sense.Capture;
 using Youling.Sense.Ipc;
 using Youling.Sense.Screen;
+using Youling.Sense.UiAutomation;
 using Youling.Infrastructure.Windows.Platform;
+
+if (args is ["--uia-probe-worker"])
+{
+    var failureCode = 7;
+    try
+    {
+        using var engine = new WindowsUiAutomationProbeEngine();
+        failureCode = 8;
+        await UiAutomationProbeWorkerHost.RunOnceAsync(
+            Console.OpenStandardInput(),
+            Console.OpenStandardOutput(),
+            engine);
+        return 0;
+    }
+    catch
+    {
+        // 探针子进程不打印控件结构或底层异常；父进程按超时/不可用中性降级。
+        return failureCode;
+    }
+}
 
 Console.WriteLine("Youling.Sense architecture host");
 Console.WriteLine(WindowsPlatformProbe.Describe());
@@ -14,13 +36,15 @@ Console.WriteLine("Capture adapters start disabled and require capability leases
 
 using var audioPipeline = new WebRtcAudioProcessingPipeline();
 var audioSessionFactory = new WindowsAudioCaptureSessionFactory();
+var uiAutomationProbeClient = new IsolatedUiAutomationProbeClient(
+    UiAutomationWorkerLaunchOptionsFactory.CreateForCurrentEntryProcess());
 var windowObservationStore = new WindowActivityObservationStore();
 ICaptureAdapter[] captureAdapters =
 [
     new WindowsMicrophoneCaptureAdapter(audioSessionFactory, audioPipeline),
     new WindowsSystemAudioCaptureAdapter(audioSessionFactory, audioPipeline),
     new WindowsWindowEvidenceCaptureAdapter(
-        new WindowsWindowEvidenceSessionFactory(),
+        new WindowsWindowEvidenceSessionFactory(probeClient: uiAutomationProbeClient),
         windowObservationStore)
 ];
 await using var coordinator = new CapabilityLeaseCoordinator(
@@ -87,6 +111,27 @@ if (args is ["--window-evidence-smoke"])
     return result.Observations > 0
         && result.LeasesRevoked
         && result.RemainingActiveLeases == 0
+            ? 0
+            : 6;
+}
+
+if (args is ["--uia-probe-smoke"])
+{
+    var result = await UiAutomationProbeSmokeRunner.RunAsync(
+        coordinator,
+        uiAutomationProbeClient);
+    Console.WriteLine(
+        $"UI Automation probe smoke: status={result.Response.Status}; "
+        + $"controls={result.Response.Controls.Count}; "
+        + $"password field={result.Response.ContainsPasswordField}; "
+        + $"truncated={result.Response.Truncated}; "
+        + $"error={result.Response.ErrorCode ?? "none"}; "
+        + $"lease revoked={result.LeaseRevoked}; "
+        + $"remaining={result.RemainingActiveLeases}.");
+    return result.LeaseRevoked
+        && result.RemainingActiveLeases == 0
+        && result.Response.Status is UiAutomationProbeStatus.Ok
+            or UiAutomationProbeStatus.NoElement
             ? 0
             : 6;
 }

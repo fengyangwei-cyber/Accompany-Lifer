@@ -1,5 +1,6 @@
 using Youling.Contracts.Sensing;
 using Youling.Infrastructure.Windows.Screen;
+using Youling.Infrastructure.Windows.UiAutomation;
 
 namespace Youling.Sense.Tests.Fakes;
 
@@ -83,5 +84,22 @@ internal sealed class FakeWindowEvidenceSessionFactory(
         CreateCalls++;
         LastOptions = options;
         return Session;
+    }
+}
+
+internal sealed class FakeUiAutomationProbeClient(
+    Func<nint, UiAutomationProbeResponse> responseFactory) : IUiAutomationProbeClient
+{
+    public int Calls { get; private set; }
+
+    public ValueTask<UiAutomationProbeResponse> ProbeAsync(
+        nint windowHandle,
+        UiAutomationLimits? limits = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _ = limits;
+        Calls++;
+        return ValueTask.FromResult(responseFactory(windowHandle));
     }
 }

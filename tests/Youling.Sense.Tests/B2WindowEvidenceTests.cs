@@ -2,6 +2,7 @@ using System.Text.Json;
 using Youling.Contracts.Capabilities;
 using Youling.Contracts.Sensing;
 using Youling.Infrastructure.Windows.Screen;
+using Youling.Infrastructure.Windows.UiAutomation;
 using Youling.Sense.Capabilities;
 using Youling.Sense.Screen;
 using Youling.Sense.Tests.Fakes;
@@ -125,6 +126,89 @@ public sealed class B2WindowEvidenceTests
         Assert.False(session.IsObserving);
         Assert.False(session.Emit(CreateObservation()));
         Assert.Equal(1, store.PublishedCount);
+    }
+
+    [Fact]
+    public async Task UiAutomationPasswordField_OverridesAllowedWindowToBlocked()
+    {
+        var provider = new FakeWindowSnapshotProvider
+        {
+            Snapshot = Snapshot("browser", "Chrome_WidgetWin_1", "Login", pid: 55)
+        };
+        var probe = new FakeUiAutomationProbeClient(_ => new UiAutomationProbeResponse(
+            UiAutomationProbeProtocol.CurrentVersion,
+            Guid.NewGuid(),
+            UiAutomationProbeStatus.Ok,
+            [],
+            ContainsPasswordField: true,
+            Truncated: false,
+            ErrorCode: null));
+        var factory = new WindowsWindowEvidenceSessionFactory(
+            provider,
+            new FakeWindowEvidenceClock(Start),
+            probe);
+        var session = factory.Create(new WindowEvidenceCaptureOptions
+        {
+            CaptureInterval = TimeSpan.FromMilliseconds(50),
+            HeartbeatInterval = TimeSpan.FromMilliseconds(200)
+        });
+        var observed = new TaskCompletionSource<WindowActivityObservation>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        session.ObservationAvailable += (_, eventArgs) =>
+            observed.TrySetResult(eventArgs.Observation);
+        await session.StartAsync(CancellationToken.None);
+
+        var observation = await observed.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await session.StopAsync(CancellationToken.None);
+
+        Assert.Equal(1, probe.Calls);
+        Assert.Equal(WindowCaptureDisposition.Blocked, observation.CaptureDisposition);
+        Assert.Equal(WindowSensitivityReason.PasswordField, observation.SensitivityReason);
+        Assert.Equal(UiAutomationObservationAvailability.Available, observation.UiAutomationAvailability);
+        Assert.True(observation.ContainsPasswordField);
+    }
+
+    [Fact]
+    public async Task UiAutomationTimeout_FailsClosedToBlockedNeutralObservation()
+    {
+        var provider = new FakeWindowSnapshotProvider
+        {
+            Snapshot = Snapshot("third-party-control-app", "Custom", "Main", pid: 56)
+        };
+        var probe = new FakeUiAutomationProbeClient(_ => new UiAutomationProbeResponse(
+            UiAutomationProbeProtocol.CurrentVersion,
+            Guid.NewGuid(),
+            UiAutomationProbeStatus.TimedOut,
+            [],
+            ContainsPasswordField: true,
+            Truncated: false,
+            "worker_timeout"));
+        var factory = new WindowsWindowEvidenceSessionFactory(
+            provider,
+            new FakeWindowEvidenceClock(Start),
+            probe);
+        var session = factory.Create(new WindowEvidenceCaptureOptions
+        {
+            CaptureInterval = TimeSpan.FromMilliseconds(50),
+            HeartbeatInterval = TimeSpan.FromMilliseconds(200)
+        });
+        var observed = new TaskCompletionSource<WindowActivityObservation>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        session.ObservationAvailable += (_, eventArgs) =>
+            observed.TrySetResult(eventArgs.Observation);
+        await session.StartAsync(CancellationToken.None);
+
+        var observation = await observed.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await session.StopAsync(CancellationToken.None);
+
+        Assert.Equal(WindowCaptureDisposition.Blocked, observation.CaptureDisposition);
+        Assert.Equal(
+            WindowSensitivityReason.UiAutomationUnavailable,
+            observation.SensitivityReason);
+        Assert.Equal(
+            UiAutomationObservationAvailability.TimedOut,
+            observation.UiAutomationAvailability);
+        Assert.Null(observation.ContainsPasswordField);
     }
 
     [Fact]

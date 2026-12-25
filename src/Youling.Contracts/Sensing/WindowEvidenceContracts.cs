@@ -11,7 +11,9 @@ public enum WindowSensitivityReason
     BlockedApplication,
     BlockedWindowClass,
     SensitiveTitleMarker,
-    UserBlacklist
+    UserBlacklist,
+    PasswordField,
+    UiAutomationUnavailable
 }
 
 public enum WindowCaptureDisposition
@@ -19,6 +21,16 @@ public enum WindowCaptureDisposition
     AllowedForFutureCapture,
     MetadataOnly,
     Blocked
+}
+
+public enum UiAutomationObservationAvailability
+{
+    NotRequested,
+    Available,
+    NoElement,
+    AccessDenied,
+    Unavailable,
+    TimedOut
 }
 
 /// <summary>
@@ -34,4 +46,7 @@ public sealed record WindowActivityObservation(
     TimeSpan IdleDuration,
     WindowSensitivityReason SensitivityReason,
     WindowCaptureDisposition CaptureDisposition,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    UiAutomationObservationAvailability UiAutomationAvailability =
+        UiAutomationObservationAvailability.NotRequested,
+    bool? ContainsPasswordField = null);

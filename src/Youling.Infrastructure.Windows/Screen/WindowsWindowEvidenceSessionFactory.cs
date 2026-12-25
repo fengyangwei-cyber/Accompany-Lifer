@@ -1,11 +1,15 @@
+using Youling.Infrastructure.Windows.UiAutomation;
+
 namespace Youling.Infrastructure.Windows.Screen;
 
 public sealed class WindowsWindowEvidenceSessionFactory(
     IWindowSnapshotProvider? snapshotProvider = null,
-    IWindowEvidenceClock? clock = null) : IWindowsWindowEvidenceSessionFactory
+    IWindowEvidenceClock? clock = null,
+    IUiAutomationProbeClient? probeClient = null) : IWindowsWindowEvidenceSessionFactory
 {
     private readonly IWindowSnapshotProvider? _snapshotProvider = snapshotProvider;
     private readonly IWindowEvidenceClock _clock = clock ?? new SystemWindowEvidenceClock();
+    private readonly IUiAutomationProbeClient? _probeClient = probeClient;
 
     public IWindowsWindowEvidenceSession Create(WindowEvidenceCaptureOptions options)
     {
@@ -21,6 +25,7 @@ public sealed class WindowsWindowEvidenceSessionFactory(
             provider,
             new WindowEvidencePolicy(options.Policy),
             options,
-            _clock);
+            _clock,
+            _probeClient);
     }
 }

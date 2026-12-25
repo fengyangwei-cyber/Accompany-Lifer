@@ -8,6 +8,9 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="NAudio.Wasapi" Version="3.4.0" />
+    <PackageReference Include="Interop.UIAutomationClient" Version="10.19041.0">
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+    </PackageReference>
     <PackageReference Include="SoundFlow" Version="1.4.2" />
     <PackageReference Include="SoundFlow.Extensions.WebRtc.Apm" Version="1.4.2" />
   </ItemGroup>
