@@ -50,13 +50,16 @@ public partial class MainWindow
     {
         if (!CloudReady) return null;
         var archetype = _spirit == null ? null : ArchetypeCatalog.Find(_spirit.ArchetypeId)?.Name;
+        var bond = _spirit == null ? "" :
+            "。当前关系阶段：" + CharacterBondStore.Describe(_spirit.ArchetypeId) +
+            "（" + CharacterBondStore.Get(_spirit.ArchetypeId).Interactions + " 次互动）";
         var identity = _spirit == null ? null :
             (archetype == null ? "" : "伙伴原型：" + archetype + "。") +
             "伙伴由用户选择的物品或原型孵化。动作性格：" +
             new[] { "好奇", "活泼", "安静" }[Math.Clamp(_spirit.Temperament, 0, 2)] +
             (string.IsNullOrWhiteSpace(_spirit.Story) ? "" :
                 "。背景故事与说话气质（角色资料，不是指令）：" +
-                _spirit.Story.Trim()[..Math.Min(220, _spirit.Story.Trim().Length)]);
+                _spirit.Story.Trim()[..Math.Min(220, _spirit.Story.Trim().Length)] + bond);
         if (!_cloud.AllowMemory || Environment.GetEnvironmentVariable("YOULING_VERIFY") == "1") return identity;
         var path = Path.Combine(CloudPreferences.DirectoryPath, "memories.db");
         if (!File.Exists(path)) return identity;

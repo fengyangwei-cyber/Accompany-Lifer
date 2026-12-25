@@ -212,6 +212,7 @@ public partial class MainWindow
         var isPat = message is "摸摸" or "摸摸耳朵";
         SpeechStreamSession? voiceStream = null;
         var voiceStreamStarted = false;
+        var interactionCompleted = isPat;
         if (_dialogue != null && CloudReady && !isPat)
         {
             using var operation = new CancellationTokenSource(TimeSpan.FromSeconds(80));
@@ -249,6 +250,7 @@ public partial class MainWindow
                     CompleteSpeechStream(voiceStream, answer);
                     voiceStreamStarted = true;
                 }
+                interactionCompleted = true;
                 await RememberInteractionAsync(message, operation.Token);
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or InvalidDataException
@@ -271,6 +273,7 @@ public partial class MainWindow
         if (!CloudReady && !isPat)
             local = new("云端未启用", "打开 DeepSeek 设置即可连接对话。基础动作和本机控制仍可使用。", PetExpression.Caring, PetMotionCue.Breathe);
         if (_closed || current != _turnId) return;
+        if (interactionCompleted) CharacterBondStore.Record(_spirit?.ArchetypeId);
         ShowReply(local.Title, local.Body);
         Pose(local.Face, local.Motion);
         if ((live || _preferences.ReadAloud) && !Frozen && !isPat && !voiceStreamStarted) ReadAnswer();

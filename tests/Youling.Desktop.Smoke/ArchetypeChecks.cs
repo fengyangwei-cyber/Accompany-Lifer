@@ -25,10 +25,16 @@ internal static class ArchetypeChecks
                     throw new InvalidDataException($"匹配失败：{pair.Key} -> {profile.Id}");
                 Console.WriteLine($"{pair.Key} -> {profile.Name} ({profile.Id})");
             }
+            if (CharacterBondStore.DescribeCount(0) == CharacterBondStore.DescribeCount(10) ||
+                CharacterBondStore.DescribeCount(10) == CharacterBondStore.DescribeCount(30) ||
+                CharacterBondStore.DescribeCount(30) == CharacterBondStore.DescribeCount(60))
+                throw new InvalidDataException("角色关系阶段没有递进。");
             foreach (var profile in ArchetypeCatalog.All.Append(ArchetypeCatalog.Match("安静、有点温柔的原创小灵")))
             {
                 if (NeuralVoiceCatalog.Resolve(profile.RecommendedVoice).DisplayName != profile.RecommendedVoice)
                     throw new InvalidDataException("原型推荐声音不存在：" + profile.RecommendedVoice);
+                if (ArchetypeCatalog.ActionFor(profile.Id) == null)
+                    throw new InvalidDataException("原型专属动作缺失：" + profile.Id);
                 var png = ArchetypeArtwork.Render(profile);
                 using var bitmap = SKBitmap.Decode(png) ?? throw new InvalidDataException("原型图片解码失败");
                 var opaque = bitmap.Pixels.Count(pixel => pixel.Alpha > 80);

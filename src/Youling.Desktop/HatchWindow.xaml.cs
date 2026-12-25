@@ -183,7 +183,9 @@ internal partial class HatchWindow : Window
         Temper.SelectedIndex = Math.Clamp(profile.Temperament, 0, 2);
         StyleChoice.SelectedIndex = Math.Clamp(profile.Style, 0, 2);
         Face.Value = Math.Clamp(profile.FaceY, 10, 90);
-        MatchInfo.Text = $"{profile.Name}\n{profile.Summary}\n推荐声音：{profile.RecommendedVoice}";
+        var bond = CharacterBondStore.Get(profile.Id);
+        MatchInfo.Text = $"{profile.Name}\n{profile.Summary}\n推荐声音：{profile.RecommendedVoice}" +
+            $"\n当前关系：{CharacterBondStore.DescribeCount(bond.Interactions)}（{bond.Interactions} 次互动）";
         Status.Text = message;
         Refresh();
     }

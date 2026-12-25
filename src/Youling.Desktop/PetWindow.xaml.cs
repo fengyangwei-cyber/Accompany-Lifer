@@ -8,6 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Youling.Application.Expressions;
 using Youling.Desktop.Rendering;
+using Youling.Desktop.Integration;
 using Youling.Renderer.HitTesting;
 using Youling.Renderer.Rig;
 using WpfContextMenu = System.Windows.Controls.ContextMenu;
@@ -32,12 +33,14 @@ public partial class PetWindow : Window
     private readonly SurfacePerformanceMonitor _performance;
     private readonly Stopwatch _clock = new();
     private readonly WpfContextMenu _menu;
+    private WpfMenuItem? _signatureAction;
     private readonly DispatcherTimer _frameTimer;
     private readonly TimeSpan? _autoCloseAfter;
     private nint _windowHandle;
     private bool _clickThrough;
     private bool _reducedMotion;
     private double _animationStartedAt;
+    private SpiritAsset? _spirit;
 
     public PetWindow(
         int targetFps = 30,
@@ -91,7 +94,17 @@ public partial class PetWindow : Window
         NoteText.Text = note;
         Note.Visibility = note == null ? Visibility.Collapsed : Visibility.Visible;
     }
-    internal void SetSpirit(SpiritAsset? asset) => _renderer.SetSpirit(asset);
+    internal void SetSpirit(SpiritAsset? asset)
+    {
+        _spirit = asset;
+        _renderer.SetSpirit(asset);
+        var action = ArchetypeCatalog.ActionFor(asset?.ArchetypeId);
+        if (_signatureAction != null)
+        {
+            _signatureAction.Header = action?.Name ?? "专属动作";
+            _signatureAction.Visibility = action == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
     internal void SetCoat(int coat) => _renderer.Coat = coat;
     private bool _frozen;
     internal void SetSpeaking(bool value)
@@ -114,7 +127,7 @@ public partial class PetWindow : Window
         _frozen = freeze;
         if (freeze) _frameTimer.Stop();
         else _frameTimer.Start();
-        foreach (var item in _menu.Items.OfType<WpfMenuItem>().Take(5))
+        foreach (var item in _menu.Items.OfType<WpfMenuItem>().Take(6))
             item.IsEnabled = !freeze;
     }
 
@@ -122,6 +135,17 @@ public partial class PetWindow : Window
     {
         var menu = new WpfContextMenu();
 
+        _signatureAction = new WpfMenuItem { Header = "专属动作" };
+        _signatureAction.Click += (_, _) =>
+        {
+            if (ArchetypeCatalog.ActionFor(_spirit?.ArchetypeId) is not { } action) return;
+            _renderer.SetSpeaking(false);
+            _renderer.Apply(action.Expression, action.Motion, _reducedMotion);
+            _animationStartedAt = _clock.Elapsed.TotalSeconds;
+            _frozen = false;
+            _frameTimer.Start();
+        };
+        menu.Items.Add(_signatureAction);
         AddPreview(menu, "待机", PetExpression.Neutral, PetMotionCue.Breathe);
         AddPreview(menu, "观察", PetExpression.Curious, PetMotionCue.Observe);
         AddPreview(menu, "开心玩耍", PetExpression.Happy, PetMotionCue.Play);

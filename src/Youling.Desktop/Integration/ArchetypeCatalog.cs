@@ -1,4 +1,5 @@
 using SkiaSharp;
+using Youling.Application.Expressions;
 
 namespace Youling.Desktop.Integration;
 
@@ -15,6 +16,8 @@ internal sealed record ArchetypeProfile(
     SKColor Accent,
     SKColor Detail,
     string RecommendedVoice);
+
+internal sealed record CharacterPackAction(string Name, PetExpression Expression, PetMotionCue Motion);
 
 /// <summary>
 /// 原创视觉原型。常见角色名只作为风格检索词，保存的是自己的造型、背景和性格。
@@ -76,6 +79,19 @@ internal static class ArchetypeCatalog
     }
 
     public static ArchetypeProfile? Find(string id) => All.FirstOrDefault(item => item.Id == id);
+
+    public static CharacterPackAction? ActionFor(string? id) => id switch
+    {
+        "fish" => new("吐一串泡泡", PetExpression.Happy, PetMotionCue.Play),
+        "dragon" => new("展翼闪星", PetExpression.Happy, PetMotionCue.Play),
+        "abyss" => new("让星点环游", PetExpression.Curious, PetMotionCue.Observe),
+        "cultivator" => new("拂袖唤云纹", PetExpression.Focused, PetMotionCue.Settle),
+        "flame" => new("燃起一簇火星", PetExpression.Happy, PetMotionCue.Play),
+        "fox" => new("追一片飘叶", PetExpression.Curious, PetMotionCue.Observe),
+        "robot" => new("启动扫描光束", PetExpression.Curious, PetMotionCue.Observe),
+        "spirit" => new("聚拢一圈星光", PetExpression.Happy, PetMotionCue.Play),
+        _ => null
+    };
 
     private static string Compact(string value) =>
         new(value.ToLowerInvariant().Where(character => !char.IsWhiteSpace(character) &&
