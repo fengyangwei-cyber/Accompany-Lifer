@@ -64,4 +64,5 @@ public sealed record WindowActivityObservation(
     UiAutomationObservationAvailability UiAutomationAvailability =
         UiAutomationObservationAvailability.NotRequested,
     bool? ContainsPasswordField = null,
-    WindowContentHint ContentHint = WindowContentHint.Unknown);
+    WindowContentHint ContentHint = WindowContentHint.Unknown,
+    double InputBurstsPerSecond = 0d);

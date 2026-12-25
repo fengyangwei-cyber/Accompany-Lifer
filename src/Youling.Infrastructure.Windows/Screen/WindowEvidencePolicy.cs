@@ -21,7 +21,8 @@ public sealed record NativeWindowSnapshot(
     string WindowClass,
     string WindowTitle,
     TimeSpan IdleDuration,
-    bool IsRemoteSession);
+    bool IsRemoteSession,
+    uint LastInputTick = 0);
 
 public enum WindowPolicyDisposition
 {

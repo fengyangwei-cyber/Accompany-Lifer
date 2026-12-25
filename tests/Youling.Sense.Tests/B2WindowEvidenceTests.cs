@@ -223,6 +223,29 @@ public sealed class B2WindowEvidenceTests
         Assert.False(store.TryGetLatest(Start.AddSeconds(6), out _));
     }
 
+    [Fact]
+    public void InputCadence_UsesOnlyLastInputTickChanges_WithoutInputDetails()
+    {
+        var cadence = new InputCadenceAggregator(TimeSpan.FromSeconds(2));
+
+        cadence.Observe(100);
+        cadence.Observe(101);
+        cadence.Observe(102);
+        cadence.Observe(102);
+
+        Assert.Equal(1d, cadence.ConsumeBurstsPerSecond());
+        Assert.Equal(0d, cadence.ConsumeBurstsPerSecond());
+        var properties = typeof(WindowActivityObservation)
+            .GetProperties()
+            .Select(property => property.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("InputBurstsPerSecond", properties);
+        Assert.DoesNotContain("Keystrokes", properties);
+        Assert.DoesNotContain("MousePath", properties);
+        Assert.DoesNotContain("KeyCode", properties);
+        Assert.DoesNotContain("Coordinates", properties);
+    }
+
     private static NativeWindowSnapshot Snapshot(
         string processName,
         string windowClass,

@@ -70,6 +70,7 @@ internal sealed class WindowsWindowEvidenceSession(
         NativeWindowSnapshot? lastSnapshot = null;
         WindowPolicyDecision? lastDecision = null;
         DateTimeOffset lastEmittedAt = DateTimeOffset.MinValue;
+        var inputCadence = new InputCadenceAggregator(_options.HeartbeatInterval);
 
         while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -85,10 +86,12 @@ internal sealed class WindowsWindowEvidenceSession(
             {
                 lastSnapshot = null;
                 lastDecision = null;
+                inputCadence.Reset();
                 continue;
             }
 
             var now = _clock.UtcNow;
+            inputCadence.Observe(snapshot.LastInputTick);
             var windowChanged = lastSnapshot is null
                 || lastSnapshot.WindowHandle != snapshot.WindowHandle
                 || lastSnapshot.ProcessId != snapshot.ProcessId;
@@ -152,7 +155,8 @@ internal sealed class WindowsWindowEvidenceSession(
                 now.Add(_options.ObservationTtl),
                 uiAutomationAvailability,
                 containsPasswordField,
-                WindowContentClassifier.Classify(snapshot));
+                WindowContentClassifier.Classify(snapshot),
+                inputCadence.ConsumeBurstsPerSecond());
             lastSnapshot = snapshot;
             lastDecision = decision;
             lastEmittedAt = now;

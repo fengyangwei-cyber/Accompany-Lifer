@@ -51,7 +51,7 @@ internal sealed class WindowsWindowSnapshotProvider : IWindowSnapshotProvider
                 GetWindowTextW,
                 windowHandle,
                 Math.Min(titleLength + 1, MaximumTitleCharacters));
-        var idleDuration = ReadIdleDuration();
+        var (idleDuration, lastInputTick) = ReadInputState();
         var isRemoteSession = GetSystemMetrics(SmRemoteSession) != 0;
         snapshot = new NativeWindowSnapshot(
             windowHandle,
@@ -60,7 +60,8 @@ internal sealed class WindowsWindowSnapshotProvider : IWindowSnapshotProvider
             windowClass,
             windowTitle,
             idleDuration,
-            isRemoteSession);
+            isRemoteSession,
+            lastInputTick);
         return true;
     }
 
@@ -76,17 +77,17 @@ internal sealed class WindowsWindowSnapshotProvider : IWindowSnapshotProvider
         return copied > 0 ? builder.ToString() : string.Empty;
     }
 
-    private static TimeSpan ReadIdleDuration()
+    private static (TimeSpan IdleDuration, uint LastInputTick) ReadInputState()
     {
         var info = new LastInputInfo { Size = (uint)Marshal.SizeOf<LastInputInfo>() };
         if (!GetLastInputInfo(ref info))
         {
-            return TimeSpan.Zero;
+            return (TimeSpan.Zero, 0);
         }
 
         var currentTick = unchecked((uint)Environment.TickCount64);
         var elapsedMilliseconds = unchecked(currentTick - info.TickCount);
-        return TimeSpan.FromMilliseconds(elapsedMilliseconds);
+        return (TimeSpan.FromMilliseconds(elapsedMilliseconds), info.TickCount);
     }
 
     [StructLayout(LayoutKind.Sequential)]
