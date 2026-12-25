@@ -1,14 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Youling.Contracts.Capabilities;
 
-namespace Youling.Sense.Capabilities;
+namespace Youling.Contracts.Capabilities;
 
 public sealed class CapabilityProtocolFormatException(string message) : Exception(message);
 
 /// <summary>
-/// B0 的有界 JSON 编解码。B1 接入本地 IPC 时仍必须先限制帧大小和当前用户访问，
-/// 解码成功不代表消息可信。
+/// 有界 JSON 编解码。解码成功不代表消息可信；本地 IPC 仍须检查当前用户 ACL、
+/// 来源身份、帧长、版本和端点。
 /// </summary>
 public static class CapabilityProtocolCodec
 {
@@ -41,9 +40,9 @@ public static class CapabilityProtocolCodec
             return JsonSerializer.Deserialize<CapabilityProtocolMessage>(frame.Span, SerializerOptions)
                 ?? throw new CapabilityProtocolFormatException("Capability protocol message is empty.");
         }
-        catch (JsonException exception)
+        catch (JsonException)
         {
-            throw new CapabilityProtocolFormatException("Capability protocol message is malformed.") { Source = exception.Source };
+            throw new CapabilityProtocolFormatException("Capability protocol message is malformed.");
         }
     }
 
@@ -55,7 +54,8 @@ public static class CapabilityProtocolCodec
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             WriteIndented = false
         };
-        options.Converters.Add(new JsonStringEnumConverter());
+        options.Converters.Add(
+            new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false));
         return options;
     }
 }

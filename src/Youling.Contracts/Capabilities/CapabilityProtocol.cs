@@ -24,6 +24,12 @@ public static class CapabilityProtocol
 [JsonDerivedType(typeof(HostHeartbeat), "hostHeartbeat")]
 [JsonDerivedType(typeof(CapabilityLeaseAcknowledgement), "capabilityLeaseAcknowledgement")]
 [JsonDerivedType(typeof(CapabilityStateChanged), "capabilityStateChanged")]
+[JsonDerivedType(typeof(CapabilityStateQuery), "capabilityStateQuery")]
+[JsonDerivedType(typeof(CapabilityStateQueryResult), "capabilityStateQueryResult")]
+[JsonDerivedType(typeof(CapabilityEmergencyStopRequest), "capabilityEmergencyStopRequest")]
+[JsonDerivedType(typeof(CapabilityEmergencyStopAcknowledgement), "capabilityEmergencyStopAcknowledgement")]
+[JsonDerivedType(typeof(SenseHealthProbe), "senseHealthProbe")]
+[JsonDerivedType(typeof(SenseHealthAcknowledgement), "senseHealthAcknowledgement")]
 public abstract record CapabilityProtocolMessage(
     int ProtocolVersion,
     Guid MessageId,
@@ -79,7 +85,8 @@ public enum CapabilityLeaseResult
     RejectedLeaseMismatch,
     RejectedCaptureUnavailable,
     RejectedCaptureStartFailed,
-    RejectedCaptureStopFailed
+    RejectedCaptureStopFailed,
+    RejectedEmergencyStop
 }
 
 public sealed record CapabilityLeaseAcknowledgement(
@@ -104,4 +111,76 @@ public sealed record CapabilityStateChanged(
     long Sequence,
     Guid? LeaseId,
     CapabilitySnapshot Snapshot)
+    : CapabilityProtocolMessage(ProtocolVersion, MessageId, SentAt);
+
+public sealed record CapabilityStateQuery(
+    int ProtocolVersion,
+    Guid MessageId,
+    DateTimeOffset SentAt)
+    : CapabilityProtocolMessage(ProtocolVersion, MessageId, SentAt);
+
+/// <summary>
+/// 返回 Sense 的实际捕获快照。控制客户端在展示或重连时主动查询，不依赖丢失的推送。
+/// </summary>
+public sealed record CapabilityStateQueryResult(
+    int ProtocolVersion,
+    Guid MessageId,
+    DateTimeOffset SentAt,
+    Guid CommandMessageId,
+    IReadOnlyList<CapabilitySnapshot> Snapshots)
+    : CapabilityProtocolMessage(ProtocolVersion, MessageId, SentAt);
+
+public enum CapabilityEmergencyStopResult
+{
+    Stopped,
+    AlreadyStopped,
+    CaptureStopFailed,
+    RejectedInvalidMessage,
+    RejectedUnsupportedVersion
+}
+
+/// <summary>
+/// Guard 的紧急停止会锁存安全状态；停止完成后只有重启 Sense 才能重新接受采集租约。
+/// </summary>
+public sealed record CapabilityEmergencyStopRequest(
+    int ProtocolVersion,
+    Guid MessageId,
+    DateTimeOffset SentAt,
+    string Reason)
+    : CapabilityProtocolMessage(ProtocolVersion, MessageId, SentAt);
+
+public sealed record CapabilityEmergencyStopAcknowledgement(
+    int ProtocolVersion,
+    Guid MessageId,
+    DateTimeOffset SentAt,
+    Guid CommandMessageId,
+    CapabilityEmergencyStopResult Result,
+    int LeasesStopped,
+    bool IsCaptureStillActive,
+    string Detail)
+    : CapabilityProtocolMessage(ProtocolVersion, MessageId, SentAt);
+
+public enum SenseHealthState
+{
+    Ready,
+    EmergencyStopped,
+    RejectedUnsupportedVersion,
+    RejectedInvalidMessage
+}
+
+/// <summary>
+/// Guard 或受监督客户端用于确认 Sense 进程仍能处理消息；不携带采集数据，也不续约。
+/// </summary>
+public sealed record SenseHealthProbe(
+    int ProtocolVersion,
+    Guid MessageId,
+    DateTimeOffset SentAt)
+    : CapabilityProtocolMessage(ProtocolVersion, MessageId, SentAt);
+
+public sealed record SenseHealthAcknowledgement(
+    int ProtocolVersion,
+    Guid MessageId,
+    DateTimeOffset SentAt,
+    Guid CommandMessageId,
+    SenseHealthState State)
     : CapabilityProtocolMessage(ProtocolVersion, MessageId, SentAt);

@@ -17,13 +17,19 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
     private readonly Dictionary<CapabilityKind, CapabilitySnapshot> _lastSnapshots = [];
     private readonly HashSet<Guid> _retiredLeaseIds = [];
     private readonly Channel<CapabilityStateChanged> _stateChanges =
-        Channel.CreateUnbounded<CapabilityStateChanged>(
-            new UnboundedChannelOptions { SingleReader = false, SingleWriter = false });
+        Channel.CreateBounded<CapabilityStateChanged>(
+            new BoundedChannelOptions(64)
+            {
+                SingleReader = false,
+                SingleWriter = false,
+                FullMode = BoundedChannelFullMode.DropOldest
+            });
     private readonly ISenseClock _clock;
     private readonly TimeSpan _maximumLeaseDuration;
     private long _stateSequence;
     private long _forwardedProbeCount;
     private bool _initialized;
+    private bool _emergencyStopped;
     private int _disposed;
 
     public CapabilityLeaseCoordinator(
@@ -65,6 +71,17 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
     public ChannelReader<CapabilityStateChanged> StateChanges => _stateChanges.Reader;
 
     public DateTimeOffset? LastHostHeartbeatAt { get; private set; }
+
+    public bool IsEmergencyStopped
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _emergencyStopped;
+            }
+        }
+    }
 
     public int ActiveLeaseCount
     {
@@ -154,6 +171,27 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
             var now = _clock.UtcNow;
             await StopExpiredLeasesAsync(now).ConfigureAwait(false);
 
+            if (_emergencyStopped
+                && message is CapabilityLeaseGrant or CapabilityLeaseRenewal)
+            {
+                return message switch
+                {
+                    CapabilityLeaseGrant grant => Reject(
+                        grant,
+                        CapabilityLeaseResult.RejectedEmergencyStop,
+                        "Emergency stop is latched; restart Sense before requesting capture.",
+                        grant.Lease?.LeaseId,
+                        grant.Lease?.Capability),
+                    CapabilityLeaseRenewal renewal => Reject(
+                        renewal,
+                        CapabilityLeaseResult.RejectedEmergencyStop,
+                        "Emergency stop is latched; restart Sense before renewing capture.",
+                        renewal.LeaseId,
+                        renewal.Capability),
+                    _ => throw new InvalidOperationException("Unreachable capability command type.")
+                };
+            }
+
             return message switch
             {
                 CapabilityLeaseGrant grant => await HandleGrantAsync(grant, now, cancellationToken)
@@ -170,6 +208,101 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
                     effectiveExpiresAt: null,
                     "Message is not a Sense-bound capability command.")
             };
+        }
+        finally
+        {
+            _mutationGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// 停掉所有租约并锁存紧急状态。停止失败的句柄保留关联，由后续扫描持续重试。
+    /// </summary>
+    public async ValueTask<CapabilityEmergencyStopAcknowledgement> EmergencyStopAsync(
+        CapabilityEmergencyStopRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.ProtocolVersion != CapabilityProtocol.CurrentVersion)
+        {
+            return EmergencyAcknowledgement(
+                request,
+                CapabilityEmergencyStopResult.RejectedUnsupportedVersion,
+                leasesStopped: 0,
+                captureStillActive: false,
+                $"Unsupported protocol version {request.ProtocolVersion}.");
+        }
+
+        if (!IsCommonMessageValid(request)
+            || string.IsNullOrWhiteSpace(request.Reason)
+            || request.Reason.Length > CapabilityProtocol.MaximumScopeLength)
+        {
+            return EmergencyAcknowledgement(
+                request,
+                CapabilityEmergencyStopResult.RejectedInvalidMessage,
+                leasesStopped: 0,
+                captureStillActive: false,
+                "Emergency-stop fields are invalid.");
+        }
+
+        await _mutationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            lock (_sync)
+            {
+                _emergencyStopped = true;
+            }
+
+            List<ActiveLease> activeLeases;
+            lock (_sync)
+            {
+                activeLeases = _activeLeases.Values.ToList();
+            }
+
+            var leasesStopped = 0;
+            foreach (var active in activeLeases)
+            {
+                if (await StopLeaseAsync(active, "emergency-stop").ConfigureAwait(false))
+                {
+                    leasesStopped++;
+                }
+            }
+
+            // 防御性处理：即使没有对应租约，也不能让已工作的句柄在紧急停止后继续运行。
+            var orphanHandleStopped = false;
+            var activeCapabilities = activeLeases
+                .Select(active => active.Lease.Capability)
+                .ToHashSet();
+            foreach (var adapter in _adapters.Values.Where(adapter =>
+                         adapter.IsCapturing && !activeCapabilities.Contains(adapter.Capability)))
+            {
+                if (await TryStopAdapterAsync(adapter).ConfigureAwait(false) && !adapter.IsCapturing)
+                {
+                    orphanHandleStopped = true;
+                    PublishSnapshot(adapter.Capability, leaseId: null, "emergency-stop");
+                }
+                else
+                {
+                    PublishSnapshot(adapter.Capability, leaseId: null, "capture-stop-failed");
+                }
+            }
+
+            var captureStillActive = _adapters.Values.Any(adapter => adapter.IsCapturing);
+            var result = captureStillActive
+                ? CapabilityEmergencyStopResult.CaptureStopFailed
+                : leasesStopped > 0 || orphanHandleStopped
+                    ? CapabilityEmergencyStopResult.Stopped
+                    : CapabilityEmergencyStopResult.AlreadyStopped;
+            return EmergencyAcknowledgement(
+                request,
+                result,
+                leasesStopped,
+                captureStillActive,
+                captureStillActive
+                    ? "Emergency state is latched, but at least one capture handle is still active."
+                    : "Emergency state is latched and every registered capture handle is stopped.");
         }
         finally
         {
@@ -226,6 +359,12 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
             return new CapabilitySnapshot(capability, isActuallyCapturing, _clock.UtcNow, reason);
         }
     }
+
+    public IReadOnlyList<CapabilitySnapshot> GetSnapshots() =>
+        _adapters.Keys
+            .OrderBy(capability => capability)
+            .Select(GetSnapshot)
+            .ToList();
 
     private async ValueTask<CapabilityLeaseAcknowledgement> HandleGrantAsync(
         CapabilityLeaseGrant grant,
@@ -514,7 +653,7 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
         lock (_sync)
         {
             expired = _activeLeases.Values
-                .Where(active => active.Lease.ExpiresAt <= now)
+                .Where(active => _emergencyStopped || active.Lease.ExpiresAt <= now)
                 .ToList();
         }
 
@@ -728,6 +867,22 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
             leaseId,
             capability,
             effectiveExpiresAt,
+            detail);
+
+    private CapabilityEmergencyStopAcknowledgement EmergencyAcknowledgement(
+        CapabilityEmergencyStopRequest request,
+        CapabilityEmergencyStopResult result,
+        int leasesStopped,
+        bool captureStillActive,
+        string detail) =>
+        new(
+            CapabilityProtocol.CurrentVersion,
+            Guid.NewGuid(),
+            _clock.UtcNow,
+            request.MessageId,
+            result,
+            leasesStopped,
+            captureStillActive,
             detail);
 
     private CapabilityLeaseAcknowledgement Acknowledge(

@@ -3,5 +3,8 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Youling.Infrastructure.Windows</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Youling.Contracts\Youling.Contracts.csproj" />
+  </ItemGroup>
 </Project>
 

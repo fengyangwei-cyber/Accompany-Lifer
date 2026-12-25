@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Youling.Contracts\Youling.Contracts.csproj" />
+    <ProjectReference Include="..\Youling.Infrastructure.Windows\Youling.Infrastructure.Windows.csproj" />
   </ItemGroup>
 </Project>
 

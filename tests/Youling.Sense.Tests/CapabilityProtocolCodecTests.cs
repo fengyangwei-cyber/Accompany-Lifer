@@ -1,5 +1,4 @@
 using Youling.Contracts.Capabilities;
-using Youling.Sense.Capabilities;
 
 namespace Youling.Sense.Tests;
 
