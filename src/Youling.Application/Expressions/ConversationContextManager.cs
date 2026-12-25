@@ -20,6 +20,22 @@ public sealed record ConversationContextSnapshot(int Version, List<ConversationT
 public sealed record ConversationTurnSnapshot(string Question, string Answer, long Sequence);
 public sealed record RecallNoteSnapshot(string Text, long Sequence);
 
+public static class ConversationMemoryExtractor
+{
+    public static bool TryExtract(string question, out string note)
+    {
+        var clean = ConversationContextManager.CompactWhitespace(question);
+        if (!ConversationContextManager.ShouldRemember(clean) ||
+            ConversationContextManager.IsSensitive(clean))
+        {
+            note = "";
+            return false;
+        }
+        note = ConversationContextManager.Limit(clean, ConversationContextManager.MaximumNoteCharacters);
+        return true;
+    }
+}
+
 /// <summary>
 /// 有界三层上下文：最近原话、较早用户自述的滚动要点、额外长期记忆。
 /// 每个请求只取固定上限，历史轮数增长不会线性增加提示长度。
@@ -133,9 +149,7 @@ public sealed class ConversationContextManager
 
     private void AddRecallNote(string question)
     {
-        var clean = CompactWhitespace(question);
-        if (!ShouldRemember(clean) || IsSensitive(clean)) return;
-        clean = Limit(clean, MaximumNoteCharacters);
+        if (!ConversationMemoryExtractor.TryExtract(question, out var clean)) return;
         var normalized = Compact(clean);
         for (var index = _notes.Count - 1; index >= 0; index--)
         {
@@ -151,17 +165,19 @@ public sealed class ConversationContextManager
         if (_notes.Count > MaximumRecallNotes) _notes.RemoveRange(0, _notes.Count - MaximumRecallNotes);
     }
 
-    private static bool ShouldRemember(string text)
+    internal static bool ShouldRemember(string text)
     {
         if (text.Length < 6) return false;
         if (text.Contains("记住", StringComparison.Ordinal) || text.Contains("别忘", StringComparison.Ordinal) ||
             text.Contains("提醒我", StringComparison.Ordinal)) return true;
         return text.Contains('我') || text.Contains("今晚", StringComparison.Ordinal) ||
             text.Contains("昨晚", StringComparison.Ordinal) || text.Contains("最近", StringComparison.Ordinal) ||
-            text.Contains("正在", StringComparison.Ordinal);
+            text.Contains("正在", StringComparison.Ordinal) || text.Contains("今天", StringComparison.Ordinal) ||
+            text.Contains("刚才", StringComparison.Ordinal) || text.Contains("现在", StringComparison.Ordinal) ||
+            text.Contains("昨天", StringComparison.Ordinal) || text.Contains("明天", StringComparison.Ordinal);
     }
 
-    private static bool IsSensitive(string text) =>
+    internal static bool IsSensitive(string text) =>
         text.Contains("密码", StringComparison.OrdinalIgnoreCase) ||
         text.Contains("验证码", StringComparison.OrdinalIgnoreCase) ||
         text.Contains("银行卡", StringComparison.OrdinalIgnoreCase) ||
@@ -214,10 +230,10 @@ public sealed class ConversationContextManager
             or System.Security.Cryptography.CryptographicException) { }
     }
 
-    private static string Limit(string text, int maximum) =>
+    internal static string Limit(string text, int maximum) =>
         text.Length <= maximum ? text : text[..Math.Max(1, maximum - 1)] + "…";
 
-    private static string CompactWhitespace(string text)
+    internal static string CompactWhitespace(string text)
     {
         var builder = new StringBuilder(text.Length);
         var space = false;

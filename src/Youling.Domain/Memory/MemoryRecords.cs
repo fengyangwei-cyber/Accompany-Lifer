@@ -18,7 +18,8 @@ public enum MemorySourceKind
     ExplicitUserText,
     UserApprovedProposal,
     ExplicitCareAction,
-    UserApprovedEvent
+    UserApprovedEvent,
+    ConversationInteraction
 }
 
 public enum MemorySensitivity

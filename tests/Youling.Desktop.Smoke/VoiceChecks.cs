@@ -11,6 +11,19 @@ internal static class VoiceChecks
         {
             Directory.CreateDirectory(directory);
             var phrases = new[] { "早上好呀！今天也要轻松一点。", "别怕，我在这里陪你，慢一点也没关系。" };
+            var early = new StreamingTextChunker();
+            if (early.Feed("嗯，").Count != 0) throw new InvalidDataException("过短语气词不应立即切句。");
+            var first = early.Feed("嗯，我在这里陪你。");
+            if (first.Count != 1 || first[0] != "嗯，我在这里陪你。")
+                throw new InvalidDataException("首句没有及时切分。");
+            var comma = new StreamingTextChunker();
+            var quick = comma.Feed("如果你今天真的很累，");
+            if (quick.Count != 1 || !quick[0].EndsWith('，'))
+                throw new InvalidDataException("较长前半句没有提前开始合成。");
+            var tail = comma.Complete("如果你今天真的很累，就先休息一下。");
+            if (tail.Count != 1 || tail[0] != "就先休息一下。")
+                throw new InvalidDataException("收尾文字没有完整送入语音合成。");
+            Console.WriteLine("Streaming speech chunker OK");
             using (var probe = new DeepSeekSpeechClient())
             {
                 if (!probe.IsConfigured)
@@ -24,8 +37,10 @@ internal static class VoiceChecks
                 var profile = NeuralVoiceCatalog.Voices[i];
                 var preferences = new CompanionPreferences(Voice: profile.DisplayName);
                 var path = Path.Combine(directory, $"voice-{i}.wav");
+                var watch = System.Diagnostics.Stopwatch.StartNew();
                 NeuralVoiceService.SynthesizeAsync(phrases[i % phrases.Length], preferences, path,
                     new CancellationTokenSource(TimeSpan.FromSeconds(50)).Token).GetAwaiter().GetResult();
+                watch.Stop();
                 var bytes = File.ReadAllBytes(path);
                 if (bytes.Length < 1_000 || bytes[0] != 'R' || bytes[1] != 'I' || bytes[2] != 'F' ||
                     bytes[3] != 'F' || bytes[8] != 'W' || bytes[9] != 'A' || bytes[10] != 'V' || bytes[11] != 'E')
@@ -33,7 +48,7 @@ internal static class VoiceChecks
                 using var reader = new WaveFileReader(path);
                 if (reader.TotalTime <= TimeSpan.Zero || reader.WaveFormat.Channels != 1)
                     throw new InvalidDataException("语音时长或声道无效：" + profile.DisplayName);
-                Console.WriteLine($"{profile.Id}: {bytes.Length} bytes, {reader.TotalTime.TotalSeconds:F1}s, {reader.WaveFormat.SampleRate} Hz");
+                Console.WriteLine($"{profile.Id}: {bytes.Length} bytes, {reader.TotalTime.TotalSeconds:F1}s, {reader.WaveFormat.SampleRate} Hz, synth {watch.ElapsedMilliseconds}ms");
             }
             Console.WriteLine("Neural voice OK");
             return 0;

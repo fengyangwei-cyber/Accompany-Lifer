@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading.Channels;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -18,6 +19,9 @@ public partial class MainWindow
     private CancellationTokenSource? _speechJob;
     private string? _speechFile;
     private int _speechSerial;
+    private SpeechStreamSession? _speechStream;
+    private long _speechStartedAt;
+    private int _audioPlayCount;
     private TaskCompletionSource? _finish;
     private bool _dictating;
     private readonly DispatcherTimer _hold = new() { Interval = TimeSpan.FromMilliseconds(50) };
@@ -150,6 +154,8 @@ public partial class MainWindow
             return;
         }
         StopReading();
+        _speechStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        _audioPlayCount = 0;
         var serial = ++_speechSerial;
         _prompt = new object();
         var job = new CancellationTokenSource(TimeSpan.FromSeconds(52));
@@ -158,6 +164,186 @@ public partial class MainWindow
         UpdateActions();
         Feedback.Text = "正在生成自然语音…";
         _ = SpeakNeuralAsync(ReplyBody.Text, serial, job.Token);
+    }
+
+    private SpeechStreamSession? BeginSpeechStream()
+    {
+        if (!CloudSpeechReady) return null;
+        StopReading();
+        _speechStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        _audioPlayCount = 0;
+        var serial = ++_speechSerial;
+        _prompt = new object();
+        var job = new CancellationTokenSource(TimeSpan.FromSeconds(95));
+        _speechJob = job;
+        var session = new SpeechStreamSession(serial, job);
+        _speechStream = session;
+        SetMouth(true);
+        UpdateActions();
+        Feedback.Text = "我在想，也在准备开口…";
+        session.Run = RunSpeechStreamAsync(session);
+        return session;
+    }
+
+    private void FeedSpeechStream(SpeechStreamSession session, string cumulative)
+    {
+        if (session.Job.IsCancellationRequested) return;
+        foreach (var chunk in session.Chunker.Feed(cumulative)) session.Text.Writer.TryWrite(chunk);
+    }
+
+    private void CompleteSpeechStream(SpeechStreamSession session, string answer)
+    {
+        if (session.Job.IsCancellationRequested) return;
+        foreach (var chunk in session.Chunker.Complete(answer)) session.Text.Writer.TryWrite(chunk);
+        session.Text.Writer.TryComplete();
+    }
+
+    private async Task RunSpeechStreamAsync(SpeechStreamSession session)
+    {
+        var token = session.Job.Token;
+        string? currentFile = null;
+        try
+        {
+            var produce = ProduceSpeechFilesAsync(session, token);
+            var consume = ConsumeSpeechFilesAsync(session, token, async file =>
+            {
+                currentFile = file;
+                await PlayAndWaitAsync(file, token);
+                currentFile = null;
+            });
+            var first = await Task.WhenAny(produce, consume);
+            if (first.IsFaulted) session.Job.Cancel();
+            await Task.WhenAll(produce, consume);
+        }
+        catch (OperationCanceledException) { }
+        catch (DeepSeekSpeechException ex)
+        {
+            if (!_closed && session.Serial == _speechSerial)
+                Feedback.Text = CloudSpeechMessage(ex.Code);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
+            or ArgumentException or UriFormatException or COMException)
+        {
+            if (!_closed && session.Serial == _speechSerial)
+                Feedback.Text = "朗读未完成，仍可阅读文字。";
+        }
+        finally
+        {
+            while (session.Audio.Reader.TryRead(out var pending)) TryDelete(pending);
+            if (currentFile != null) TryDelete(currentFile);
+            if (!_closed && session.Serial == _speechSerial)
+                _ = Dispatcher.InvokeAsync(() => FinishSpeech(session.Serial));
+        }
+    }
+
+    private async Task ProduceSpeechFilesAsync(SpeechStreamSession session, CancellationToken token)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "Youling", "voice");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            if (VoiceLeadCache.TryCopyLead(VoiceProfile(), directory, out var lead))
+            {
+                await session.Audio.Writer.WriteAsync(lead, token);
+                Feedback.Text = "我在听，也在整理回答…";
+            }
+            await foreach (var chunk in session.Text.Reader.ReadAllAsync(token))
+            {
+                var path = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".wav");
+                try
+                {
+                    await NeuralVoiceService.SynthesizeAsync(chunk, _preferences, path, token);
+                    token.ThrowIfCancellationRequested();
+                    await session.Audio.Writer.WriteAsync(path, token);
+                    if (session.Serial == _speechSerial && !_closed)
+                        _ = Dispatcher.InvokeAsync(() => Feedback.Text = "正在用自然语音回应…");
+                }
+                catch
+                {
+                    TryDelete(path);
+                    throw;
+                }
+            }
+            session.Audio.Writer.TryComplete();
+        }
+        catch (Exception ex)
+        {
+            session.Audio.Writer.TryComplete(ex);
+            throw;
+        }
+    }
+
+    private async Task ConsumeSpeechFilesAsync(SpeechStreamSession session, CancellationToken token,
+        Func<string, Task> played)
+    {
+        try
+        {
+            await foreach (var path in session.Audio.Reader.ReadAllAsync(token))
+            {
+                try { await played(path); }
+                finally { TryDelete(path); }
+            }
+        }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException) throw;
+        }
+    }
+
+    private async Task PlayAndWaitAsync(string path, CancellationToken token)
+    {
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        MediaPlayer? player = null;
+        await Dispatcher.InvokeAsync(() =>
+        {
+            _audioPlayCount++;
+            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(_speechStartedAt).TotalMilliseconds;
+            if (Environment.GetEnvironmentVariable("YOULING_VERIFY") == "1")
+            {
+                Console.WriteLine(_audioPlayCount == 1
+                    ? $"Voice first audio: {elapsed:F0} ms"
+                    : $"Voice audio #{_audioPlayCount}: {elapsed:F0} ms");
+            }
+            player = new MediaPlayer { Volume = _preferences.Volume / 100d, SpeedRatio = VoiceProfile().Speed };
+            _player = player;
+            _speechFile = path;
+            player.MediaEnded += (_, _) => finished.TrySetResult();
+            player.MediaFailed += (_, _) => finished.TrySetException(
+                new InvalidOperationException("语音无法播放。"));
+            player.Open(new Uri(path));
+            player.Play();
+        });
+        try { await finished.Task.WaitAsync(token); }
+        finally
+        {
+            if (player != null)
+            {
+                try { player.Stop(); player.Close(); }
+                catch (Exception ex) when (ex is InvalidOperationException or COMException) { }
+                if (ReferenceEquals(_player, player)) _player = null;
+            }
+            if (ReferenceEquals(_speechFile, path)) _speechFile = null;
+        }
+    }
+
+    private NeuralVoiceProfile VoiceProfile() => NeuralVoiceCatalog.Resolve(_preferences.Voice);
+
+    private sealed class SpeechStreamSession(int serial, CancellationTokenSource job)
+    {
+        private int _cancelled;
+        public int Serial { get; } = serial;
+        public CancellationTokenSource Job { get; } = job;
+        public StreamingTextChunker Chunker { get; } = new();
+        public Channel<string> Text { get; } = Channel.CreateUnbounded<string>();
+        public Channel<string> Audio { get; } = Channel.CreateUnbounded<string>();
+        public Task Run { get; set; } = Task.CompletedTask;
+        public void Cancel()
+        {
+            if (Interlocked.Exchange(ref _cancelled, 1) != 0) return;
+            Text.Writer.TryComplete();
+            try { Job.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
     }
 
     private async Task SpeakNeuralAsync(string text, int serial, CancellationToken token)
@@ -177,7 +363,11 @@ public partial class MainWindow
             }
             _speechFile = path;
             path = null;
-            var player = new MediaPlayer { Volume = _preferences.Volume / 100d };
+            var player = new MediaPlayer
+            {
+                Volume = _preferences.Volume / 100d,
+                SpeedRatio = VoiceProfile().Speed
+            };
             _player = player;
             player.MediaEnded += (_, _) => Dispatcher.InvokeAsync(() => FinishSpeech(serial));
             player.MediaFailed += (_, _) => Dispatcher.InvokeAsync(() =>
@@ -229,6 +419,8 @@ public partial class MainWindow
         if (_prompt == null) return;
         _speechSerial++;
         _prompt = null;
+        _speechStream?.Cancel();
+        _speechStream = null;
         _speechJob?.Cancel();
         _speechJob?.Dispose();
         _speechJob = null;
@@ -241,6 +433,7 @@ public partial class MainWindow
     {
         if (serial != _speechSerial || _prompt == null) return;
         _prompt = null;
+        _speechStream = null;
         _speechJob?.Dispose();
         _speechJob = null;
         CleanupPlayer();

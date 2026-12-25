@@ -20,7 +20,9 @@ internal partial class PreferencesWindow : Window
         Dictation.IsChecked = p.AllowDictation;
         Volume.Value = p.Volume;
         Voices.ItemsSource = voices;
-        Voices.SelectedIndex = voices.Length == 0 ? -1 : Math.Max(0, Array.IndexOf(voices, p.Voice));
+        var selectedVoice = Array.IndexOf(voices, p.Voice);
+        if (selectedVoice < 0) selectedVoice = Array.IndexOf(voices, NeuralVoiceCatalog.Resolve(p.Voice).DisplayName);
+        Voices.SelectedIndex = voices.Length == 0 ? -1 : Math.Max(0, selectedVoice);
         ReadAloud.IsEnabled = voices.Length > 0;
     }
 

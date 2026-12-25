@@ -35,6 +35,28 @@ public sealed class CompanionMemoryServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task InteractionMemory_IsCreatedNaturally_Deduplicated_AndIncludedInDiary()
+    {
+        var service = await CreateServiceAsync();
+        var first = await service.RememberInteractionAsync(PetId,
+            "我这么晚没睡是在开发一个桌面陪伴应用", Now);
+        var duplicate = await service.RememberInteractionAsync(PetId,
+            "我这么晚没睡是在开发一个桌面陪伴应用！", Now.AddMinutes(1));
+        var sensitive = await service.RememberInteractionAsync(PetId, "我的密码是 secret-123456", Now);
+
+        Assert.NotNull(first);
+        Assert.Equal(first!.Id, duplicate!.Id);
+        Assert.Null(sensitive);
+        Assert.Equal(MemorySourceKind.ConversationInteraction, first.SourceKind);
+        Assert.Equal("我这么晚没睡是在开发一个桌面陪伴应用", first.Content);
+        Assert.StartsWith("我这么晚没睡", first.Title);
+
+        var preview = await service.PreviewDiaryAsync(PetId, Now.AddHours(-1), Now.AddHours(1), Now.AddHours(2));
+        Assert.Contains("听你说过：我这么晚没睡是在开发一个桌面陪伴应用", preview.Body);
+        Assert.DoesNotContain("密码", preview.Body);
+    }
+
+    [Fact]
     public async Task DisabledMention_RemainsVisibleInStorageButNeverEntersPrompt()
     {
         var service = await CreateServiceAsync();
@@ -173,7 +195,8 @@ public sealed class CompanionMemoryServiceTests : IDisposable
         var entry = await service.SaveDiaryAsync(preview, "这是我自己改过的一句话。", Now.AddMinutes(2));
 
         Assert.Single(preview.Sources);
-        Assert.Contains("一起听歌", preview.Body);
+        Assert.Contains("没有完成任务，只是一起听了很久音乐", preview.Body);
+        Assert.DoesNotContain("“一起听歌”", preview.Body);
         Assert.True(entry.IsUserEdited);
         Assert.Equal("这是我自己改过的一句话。", entry.Body);
         Assert.Single(await service.ListDiariesAsync(PetId));

@@ -46,13 +46,14 @@ public partial class MainWindow
         };
         _frames.Start();
         UpdateHint();
+        VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
     }
 
     private void UpdateHint()
     {
         Feedback.Text = _globalHotKey?.VoiceRegistered == true
             ? "按住 Ctrl + Alt + V 听写   ·   Esc 停止对话与采集"
-            : "回车发送   ·   Esc 停止   ·   对话不写入日记";
+            : "回车发送   ·   Esc 停止   ·   重要片段会自然进入记忆与日记";
     }
 
     private void UpdateActions()
@@ -64,7 +65,7 @@ public partial class MainWindow
         MicButton.ToolTip = !VoiceAvailable ? "请从启动脚本启动感知服务" :
             "点击后开启麦克风，最多 10 秒。再次点击结束并转写。";
         Message.IsReadOnly = _dictating;
-        ReadButton.IsEnabled = !_paused && !_dictating && !active;
+        ReadButton.IsEnabled = !_paused && !_dictating && (!active || _prompt != null);
         ReadButton.Content = _prompt == null ? "朗读" : "停止朗读";
         Thinking.Visibility = CloudReady ? Visibility.Visible : Visibility.Collapsed;
         LookButton.IsEnabled = CloudReady && !_paused && VoiceAvailable && !active;
@@ -208,6 +209,8 @@ public partial class MainWindow
         }
 
         var isPat = message is "摸摸" or "摸摸耳朵";
+        SpeechStreamSession? voiceStream = null;
+        var voiceStreamStarted = false;
         if (_dialogue != null && CloudReady && !isPat)
         {
             using var operation = new CancellationTokenSource(TimeSpan.FromSeconds(80));
@@ -220,21 +223,35 @@ public partial class MainWindow
             try
             {
                 var notes = await ContextAsync(message, operation.Token);
+                var shouldSpeak = (live || _preferences.ReadAloud) && !Frozen && CloudSpeechReady;
+                if (shouldSpeak) voiceStream = BeginSpeechStream();
                 var answer = await _dialogue.AskAsync(message, operation.Token, _preferences.Name,
                     !live && CloudReady && Thinking.IsChecked == true, notes: notes, progress: partial =>
                     {
+                        if (voiceStream != null) FeedSpeechStream(voiceStream, partial);
                         if (!_closed && operation == _operation && partial.Length - _streamLength >= 8)
                         {
                             _streamLength = partial.Length;
                             ShowReply(_preferences.Name + " · 正在回复", partial, false);
                         }
                     });
-                if (operation != _operation || _closed) return;
+                if (operation != _operation || _closed)
+                {
+                    voiceStream?.Cancel();
+                    return;
+                }
                 local = local with { Title = _preferences.Name, Body = answer };
+                if (voiceStream != null)
+                {
+                    CompleteSpeechStream(voiceStream, answer);
+                    voiceStreamStarted = true;
+                }
+                await RememberInteractionAsync(message, operation.Token);
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or InvalidDataException
                 or JsonException or HttpRequestException or ArgumentException)
             {
+                voiceStream?.Cancel();
                 if (operation != _operation || _closed) return;
                 Feedback.Text = "请检查密钥、网络或调用上限。";
                 local = new("没有连接到 DeepSeek", "这次没有收到完整回答，请稍后重试。", PetExpression.Caring, PetMotionCue.Breathe);
@@ -253,7 +270,7 @@ public partial class MainWindow
         if (_closed || current != _turnId) return;
         ShowReply(local.Title, local.Body);
         Pose(local.Face, local.Motion);
-        if ((live || _preferences.ReadAloud) && !Frozen && !isPat) ReadAnswer();
+        if ((live || _preferences.ReadAloud) && !Frozen && !isPat && !voiceStreamStarted) ReadAnswer();
     }
 
     private async Task ApplyCommandAsync(SpokenAction action, int current)
@@ -394,6 +411,7 @@ public partial class MainWindow
             _preferences.AllowDictation && VoiceAvailable ? () => StartDictation(true) : null);
         UpdateActions();
         UpdateHint();
+        VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
     }
 
     private void ShutdownCompanion()

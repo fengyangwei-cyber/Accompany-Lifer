@@ -1,54 +1,97 @@
 <Window x:Class="Youling.Desktop.HatchWindow" x:ClassModifier="internal"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="有灵 · 孵化工坊" Width="830" Height="655" MinWidth="760" MinHeight="520"
- FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#22413C" Background="#F7F7F1" WindowStartupLocation="CenterOwner">
- <ScrollViewer VerticalScrollBarVisibility="Auto">
-  <StackPanel Margin="24">
-   <TextBlock Text="让心爱的物品住进桌面" FontWeight="Bold" FontSize="23"/>
-   <TextBlock Text="选 1–5 张照片，挑出最像它的一张。建议使用清晰正面照，确保背景简单。" Margin="0,6,0,18" Foreground="#59726A"/>
-   <Grid>
-    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
-    <Border CornerRadius="20" Background="#E5F0E6" Padding="18">
+ Title="有灵 · 孵化工坊" Width="930" Height="735" MinWidth="840" MinHeight="600"
+ FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#2E3D37" Background="#F3F0E8"
+ WindowStartupLocation="CenterOwner">
+ <Window.Resources>
+  <Style x:Key="SoftCard" TargetType="Border">
+   <Setter Property="Background" Value="#FFFDF8"/><Setter Property="BorderBrush" Value="#E2DCCF"/>
+   <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="18"/>
+   <Setter Property="Padding" Value="20"/>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="Background" Value="#FFFDF9"/><Setter Property="BorderBrush" Value="#D8D0C2"/>
+   <Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="9"/><Setter Property="FontSize" Value="14"/>
+  </Style>
+ </Window.Resources>
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+  <StackPanel Margin="28,22,28,18">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Left">
+     <TextBlock Text="孵化一个会陪你的生命" FontWeight="SemiBold" FontSize="24"/>
+     <TextBlock Margin="0,6,0,0" Foreground="#6E7A72"
+                Text="可以从一件心爱的物品开始，也可以从一个喜欢的意象、角色气质开始。"/>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+     <Button x:Name="PhotoModeButton" Tag="photo" Click="Mode_Click" Content="心爱的物品" Margin="0,0,8,0"/>
+     <Button x:Name="IdeaModeButton" Tag="idea" Click="Mode_Click" Content="从灵感孵化"/>
+    </StackPanel>
+   </DockPanel>
+   <Grid Margin="0,18,0,0">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="1.08*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <Border Style="{StaticResource SoftCard}">
      <StackPanel>
-      <Grid Height="284">
-       <Ellipse Width="262" Height="262" Fill="#FAF3DE"/>
-       <TextBlock x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Text="等一张你的照片" Foreground="#59726A"/>
-       <Image x:Name="Preview" Stretch="Uniform"/>
-      </Grid>
-      <ComboBox x:Name="Choice" Margin="0,8" Padding="6" SelectionChanged="SelectPhoto"/>
-      <UniformGrid Columns="2">
-       <Button x:Name="Pick" Margin="0,0,4,0" Click="Pick_Click" Background="White" Content="选择照片"/>
-       <Button x:Name="Analyze" Margin="4,0,0,0" Click="Analyze_Click" Content="DeepSeek 识别" Style="{StaticResource Primary}"/>
-      </UniformGrid>
-      <TextBlock x:Name="Status" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="12" Foreground="#496960"/>
+      <Border Background="#F5F0E5" CornerRadius="14" Height="286" ClipToBounds="True">
+       <Grid>
+        <Ellipse Width="246" Height="246" Fill="#FAF3DE" Opacity=".78"/>
+        <TextBlock x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center"
+                   Text="在下面选一个原型，或者放入一张物品照片" Foreground="#7A847C" TextAlignment="Center"/>
+        <Image x:Name="Preview" Stretch="Uniform" Margin="10"/>
+       </Grid>
+      </Border>
+      <StackPanel x:Name="PhotoPanel" Margin="0,14,0,0">
+       <ComboBox x:Name="Choice" Margin="0,0,0,8" Padding="7" SelectionChanged="SelectPhoto"/>
+       <UniformGrid Columns="2">
+        <Button x:Name="Pick" Margin="0,0,4,0" Click="Pick_Click" Content="选择 1–5 张照片"/>
+        <Button x:Name="Analyze" Margin="4,0,0,0" Click="Analyze_Click" Content="DeepSeek 识别特征" Style="{StaticResource Primary}"/>
+       </UniformGrid>
+       <TextBlock Text="去背景强度 · 最左侧保留原图" FontSize="12" Foreground="#748078" Margin="0,12,0,2"/>
+       <Slider x:Name="Cut" Minimum="0" Maximum="90" Value="42" ValueChanged="Adjust"/>
+      </StackPanel>
+      <StackPanel x:Name="IdeaPanel" Margin="0,14,0,0" Visibility="Collapsed">
+       <TextBlock Text="说说你想象中的样子" FontWeight="SemiBold"/>
+       <TextBlock Text="例如“圆滚滚、有点懒但很会照顾人的大肥鱼”，或者“小韩立那种谨慎沉稳的修仙少年”。" FontSize="12" Foreground="#748078" TextWrapping="Wrap" Margin="0,4,0,7"/>
+       <TextBox x:Name="DescriptionBox" Height="58" MaxLength="180" AcceptsReturn="True" TextWrapping="Wrap"
+                ToolTip="可以写外形、性格、故事和喜欢的角色气质"/>
+       <Button x:Name="MatchButton" Click="Match_Click" Content="帮我找到它" Margin="0,8,0,10" Style="{StaticResource Primary}"/>
+       <WrapPanel x:Name="PresetPanel"/>
+      </StackPanel>
+      <TextBlock x:Name="Status" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="12" Foreground="#61736A"/>
      </StackPanel>
     </Border>
-    <Border Grid.Column="2" CornerRadius="20" Background="White" Padding="18">
+    <Border Grid.Column="2" Style="{StaticResource SoftCard}">
      <StackPanel>
-      <TextBlock Text="伙伴名字"/>
-      <TextBox x:Name="PetName" Padding="7" MaxLength="10" Margin="0,5,0,10"/>
-      <TextBlock Text="外观特征与故事 · 只保存在本机"/>
-      <TextBox x:Name="Story" Padding="7" Height="75" MaxLength="220" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,5,0,10"/>
-      <TextBlock Text="性格"/>
-      <ComboBox x:Name="Temper" Padding="6" SelectedIndex="0" Margin="0,5,0,10">
-       <ComboBoxItem Content="好奇 · 四处观察"/><ComboBoxItem Content="活泼 · 动作轻快"/><ComboBoxItem Content="安静 · 动作舒缓"/>
-      </ComboBox>
-      <TextBlock Text="装饰配色"/>
-      <ComboBox x:Name="StyleChoice" SelectedIndex="0" Padding="6" Margin="0,5,0,10" SelectionChanged="Adjust">
-       <ComboBoxItem Content="蜂蜜黄"/><ComboBoxItem Content="薄荷绿"/><ComboBoxItem Content="樱花粉"/>
-      </ComboBox>
-      <TextBlock Text="五官位置"/>
-      <Slider x:Name="Face" Minimum="10" Maximum="90" Value="50" Margin="0,7,0,10" ValueChanged="Adjust"/>
-      <TextBlock Text="去背景强度 · 最左侧保留原图"/>
-      <Slider x:Name="Cut" Minimum="0" Maximum="90" Value="42" Margin="0,7,0,0" ValueChanged="Adjust"/>
+      <TextBlock Text="让它成为自己" FontSize="18" FontWeight="SemiBold"/>
+      <TextBlock Text="名字、故事和性格会一起影响桌面上的动作与聊天方式。" Foreground="#748078" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,14"/>
+      <TextBlock Text="名字"/>
+      <TextBox x:Name="PetName" Padding="8" MaxLength="10" Margin="0,5,0,12"/>
+      <TextBlock Text="故事、愿望和说话气质"/>
+      <TextBox x:Name="Story" Height="116" MaxLength="260" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,5,0,12"/>
+      <Grid>
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <StackPanel><TextBlock Text="性格"/><ComboBox x:Name="Temper" Padding="7" SelectedIndex="0" Margin="0,5,0,0">
+        <ComboBoxItem Content="好奇 · 四处观察"/><ComboBoxItem Content="活泼 · 动作轻快"/><ComboBoxItem Content="安静 · 动作舒缓"/>
+       </ComboBox></StackPanel>
+       <StackPanel Grid.Column="2"><TextBlock Text="装饰配色"/><ComboBox x:Name="StyleChoice" Padding="7" SelectedIndex="0" Margin="0,5,0,0" SelectionChanged="Adjust">
+        <ComboBoxItem Content="蜂蜜杏"/><ComboBoxItem Content="鼠尾草绿"/><ComboBoxItem Content="柔雾樱粉"/>
+       </ComboBox></StackPanel>
+      </Grid>
+      <TextBlock Text="五官位置" Margin="0,13,0,0"/>
+      <Slider x:Name="Face" Minimum="10" Maximum="90" Value="50" Margin="0,5,0,0" ValueChanged="Adjust"/>
+      <TextBlock x:Name="MatchInfo" Foreground="#5D6E64" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0"/>
      </StackPanel>
     </Border>
    </Grid>
-   <DockPanel Margin="0,16,0,0">
-    <Button DockPanel.Dock="Right" x:Name="Save" Content="带到桌面" Style="{StaticResource Primary}" Click="Save_Click"/>
+  </StackPanel>
+  </ScrollViewer>
+  <Border Grid.Row="1" Background="#F8F4EC" BorderBrush="#DDD6C9" BorderThickness="0,1,0,0" Padding="28,12">
+   <DockPanel>
+    <Button DockPanel.Dock="Right" x:Name="Save" Content="带到桌面" Style="{StaticResource Primary}" Click="Save_Click" Padding="20,9"/>
     <Button DockPanel.Dock="Right" Margin="0,0,8,0" Content="取消" IsCancel="True"/>
     <Button x:Name="Reset" HorizontalAlignment="Left" Content="恢复默认布偶" Click="Reset_Click"/>
    </DockPanel>
-  </StackPanel>
- </ScrollViewer>
+  </Border>
+ </Grid>
 </Window>

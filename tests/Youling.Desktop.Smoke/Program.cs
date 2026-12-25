@@ -13,6 +13,8 @@ internal static class Program
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         if (Environment.GetCommandLineArgs() is [_, "--features", var photo]) return FeatureChecks.Run(photo);
         if (Environment.GetCommandLineArgs() is [_, "--voice", var output]) return VoiceChecks.Run(output);
+        if (Environment.GetCommandLineArgs() is [_, "--archetypes", var folder]) return ArchetypeChecks.Run(folder);
+        if (Environment.GetCommandLineArgs() is [_, "--ui-gallery", var gallery]) return GalleryChecks.Run(gallery);
         var app = new App();
         app.InitializeComponent();
         var exitCode = 1;
@@ -36,6 +38,15 @@ internal static class Program
                     Console.WriteLine($"{timer.ElapsedMilliseconds} ms · {title} · {text}");
                     if (title != Get<TextBlock>("PetName").Text || string.IsNullOrWhiteSpace(text))
                         throw new InvalidOperationException("Model did not return a validated answer.");
+                }
+
+                if (Environment.GetEnvironmentVariable("YOULING_VOICE_ONLY") == "1")
+                {
+                    await SendAsync("请用不超过二十个字回应我，说一句晚安。");
+                    await Task.Delay(6000);
+                    Console.WriteLine("Voice-only streaming smoke OK");
+                    exitCode = 0;
+                    return;
                 }
 
                 Console.WriteLine(Get<TextBlock>("Privacy").Text);

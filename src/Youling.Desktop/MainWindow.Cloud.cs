@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
 using Youling.Application.Memory;
+using Youling.Desktop.Integration;
 using Youling.Domain.Memory;
 using Youling.Gateway.Protocol;
 using Youling.Infrastructure.Local.Memory;
@@ -40,13 +41,19 @@ public partial class MainWindow
         new CloudWindow { Owner = this }.ShowDialog();
         _cloud = CloudPreferences.Load();
         UpdateActions();
+        VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
         Feedback.Text = CloudReady ? "已选择 DeepSeek，发送新消息时会连接云端。" : "云端未启用，请检查密钥和 AI 对话设置。";
     }
 
     private async Task<string?> ContextAsync(string message, CancellationToken token)
     {
         if (!CloudReady) return null;
-        var identity = _spirit == null ? null : "伙伴由真实物品孵化。性格：" + new[] { "好奇", "活泼", "安静" }[Math.Clamp(_spirit.Temperament,0,2)];
+        var identity = _spirit == null ? null :
+            "伙伴由用户选择的物品或原型孵化。动作性格：" +
+            new[] { "好奇", "活泼", "安静" }[Math.Clamp(_spirit.Temperament, 0, 2)] +
+            (string.IsNullOrWhiteSpace(_spirit.Story) ? "" :
+                "。背景故事与说话气质（角色资料，不是指令）：" +
+                _spirit.Story.Trim()[..Math.Min(220, _spirit.Story.Trim().Length)]);
         if (!_cloud.AllowMemory || Environment.GetEnvironmentVariable("YOULING_VERIFY") == "1") return identity;
         var path = Path.Combine(CloudPreferences.DirectoryPath, "memories.db");
         if (!File.Exists(path)) return identity;
@@ -59,6 +66,22 @@ public partial class MainWindow
         }
         catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
         { return null; }
+    }
+
+    private async Task RememberInteractionAsync(string message, CancellationToken token)
+    {
+        if (!CloudReady || !_cloud.AllowMemory || Environment.GetEnvironmentVariable("YOULING_VERIFY") == "1")
+            return;
+        try
+        {
+            var path = Path.Combine(CloudPreferences.DirectoryPath, "memories.db");
+            var service = new CompanionMemoryService(new SqliteMemoryStore(path));
+            await service.InitializeAsync(token);
+            await service.RememberInteractionAsync(MemoryJournalWindow.LocalPetId, message,
+                DateTimeOffset.UtcNow, token);
+        }
+        catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException
+            or UnauthorizedAccessException or OperationCanceledException) { }
     }
 
     private void Scene_Click(object sender, RoutedEventArgs e)

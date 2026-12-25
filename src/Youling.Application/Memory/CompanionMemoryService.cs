@@ -1,5 +1,6 @@
 using System.Text;
 using Youling.Application.Abstractions;
+using Youling.Application.Expressions;
 using Youling.Domain.Memory;
 
 namespace Youling.Application.Memory;
@@ -69,6 +70,39 @@ public sealed class CompanionMemoryService
             proposal.Sensitivity);
         await _store.AddMemoryAsync(memory, cancellationToken).ConfigureAwait(false);
         return memory;
+    }
+
+    public async ValueTask<MemoryRecord?> RememberInteractionAsync(
+        Guid petId,
+        string userText,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default)
+    {
+        if (!ConversationMemoryExtractor.TryExtract(userText, out var note)) return null;
+        var existing = await _store.ListMemoriesAsync(petId, includeMentionDisabled: true, cancellationToken)
+            .ConfigureAwait(false);
+        var compact = Compact(note);
+        if (existing.FirstOrDefault(memory => memory.SourceKind == MemorySourceKind.ConversationInteraction &&
+            Compact(memory.Content) == compact) is { } duplicate) return duplicate;
+        var kind = note.Contains("喜欢", StringComparison.Ordinal) ||
+                   note.Contains("讨厌", StringComparison.Ordinal) ||
+                   note.Contains("习惯", StringComparison.Ordinal)
+            ? MemoryKind.Preference
+            : note.Contains("我叫", StringComparison.Ordinal) || note.Contains("我是", StringComparison.Ordinal) ||
+              note.Contains("住在", StringComparison.Ordinal) || note.Contains("来自", StringComparison.Ordinal)
+                ? MemoryKind.Identity
+                : MemoryKind.SharedEvent;
+        var memory = new MemoryRecord(Guid.NewGuid(), petId, kind, NaturalTitle(note), note,
+            MemorySourceKind.ConversationInteraction, "conversation", now, null, false,
+            MemorySensitivity.Ordinary);
+        await _store.AddMemoryAsync(memory, cancellationToken).ConfigureAwait(false);
+        return memory;
+    }
+
+    public static string NaturalTitle(string content)
+    {
+        var clean = ConversationContextManager.CompactWhitespace(content);
+        return clean.Length <= 16 ? clean : clean[..16].TrimEnd('，', '。', '：', ' ') + "…";
     }
 
     public async ValueTask<MemoryRecord?> UpdateContentAsync(
@@ -240,10 +274,12 @@ public sealed class CompanionMemoryService
         {
             if (builder.Length > 0)
             {
-                builder.AppendLine();
+                builder.AppendLine().AppendLine();
             }
 
-            builder.Append("我记得“").Append(memory.Title).Append("”：").Append(memory.Content);
+            builder.Append("- ").Append(memory.SourceKind == MemorySourceKind.ConversationInteraction
+                ? "听你说过："
+                : "你曾想让我记得：").Append(memory.Content);
         }
 
         return builder.ToString();
@@ -279,6 +315,14 @@ public sealed class CompanionMemoryService
 
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string Compact(string value)
+    {
+        var builder = new StringBuilder(value.Length);
+        foreach (var character in value)
+            if (char.IsLetterOrDigit(character)) builder.Append(char.ToLowerInvariant(character));
+        return builder.ToString();
+    }
 }
 
 public static class MementoFactory

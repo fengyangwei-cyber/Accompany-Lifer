@@ -3,18 +3,25 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
         <Style TargetType="Button">
-            <Setter Property="Background" Value="#EAF2EE"/>
-            <Setter Property="Foreground" Value="#26564D"/>
-            <Setter Property="Padding" Value="16,10"/>
+            <Setter Property="Background" Value="#FAF6EE"/>
+            <Setter Property="Foreground" Value="#354941"/>
+            <Setter Property="BorderBrush" Value="#D7D0C3"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="15,9"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Box" CornerRadius="10" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
+                        <Border x:Name="Box" CornerRadius="8" Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Opacity" Value=".78"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Opacity" Value=".88"/>
+                            </Trigger>
                             <Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Opacity" Value=".6"/></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value=".42"/></Trigger>
                         </ControlTemplate.Triggers>
@@ -23,8 +30,27 @@
             </Setter>
         </Style>
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#226456"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="#3E6B5D"/>
+            <Setter Property="Foreground" Value="#FFFDF8"/>
+            <Setter Property="BorderBrush" Value="#3E6B5D"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="#FFFDF9"/>
+            <Setter Property="Foreground" Value="#2E3D37"/>
+            <Setter Property="BorderBrush" Value="#D8D0C2"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CaretBrush" Value="#3E6B5D"/>
+            <Setter Property="SelectionBrush" Value="#BFD3C5"/>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#3B4F47"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Background" Value="#FBF8F1"/>
+            <Setter Property="BorderBrush" Value="#D8D0C2"/>
+            <Setter Property="Foreground" Value="#2E3D37"/>
+            <Setter Property="Padding" Value="8,6"/>
         </Style>
     </Application.Resources>
 </Application>

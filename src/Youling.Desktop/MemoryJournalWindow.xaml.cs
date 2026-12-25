@@ -17,6 +17,7 @@ public partial class MemoryJournalWindow : Window
     private DiaryPreview? _preview;
     private MemoryRecord? _selectedMemory;
     private DiaryEntry? _selectedDiary;
+    private sealed record MemoryCard(string Text, string Meta, string MentionNote, MemoryRecord Record);
 
     public MemoryJournalWindow() : this(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -43,16 +44,12 @@ public partial class MemoryJournalWindow : Window
             return;
         }
 
-        await _memories.RememberExplicitlyAsync(
-            LocalPetId,
-            MemoryKind.Preference,
-            TitleBox.Text,
-            ContentBox.Text,
-            "memory-journal",
-            expiresAt: null,
-            MemorySensitivity.Ordinary,
-            DateTimeOffset.UtcNow);
-        TitleBox.Clear();
+        var text = ContentBox.Text.Trim();
+        await _memories.RememberExplicitlyAsync(LocalPetId, InferKind(text),
+            CompanionMemoryService.NaturalTitle(text), text, "memory-journal", expiresAt: null,
+            MemorySensitivity.Ordinary, DateTimeOffset.UtcNow);
+        _selectedMemory = null;
+        MemoryList.SelectedItem = null;
         ContentBox.Clear();
         await RefreshAsync();
     }
@@ -64,11 +61,9 @@ public partial class MemoryJournalWindow : Window
             return;
         }
 
-        await _memories.UpdateContentAsync(
-            _selectedMemory.Id,
-            TitleBox.Text,
-            ContentBox.Text,
-            DateTimeOffset.UtcNow);
+        var text = ContentBox.Text.Trim();
+        await _memories.UpdateContentAsync(_selectedMemory.Id, CompanionMemoryService.NaturalTitle(text),
+            text, DateTimeOffset.UtcNow);
         await RefreshAsync();
     }
 
@@ -105,7 +100,6 @@ public partial class MemoryJournalWindow : Window
 
         await _memories.ForgetAsync(_selectedMemory.Id);
         _selectedMemory = null;
-        TitleBox.Clear();
         ContentBox.Clear();
         DiaryBox.Clear();
         _preview = null;
@@ -126,8 +120,10 @@ public partial class MemoryJournalWindow : Window
             DateTimeOffset.UtcNow);
         DiaryPicker.SelectedIndex = -1;
         Sources.Text = _preview.Sources.Count == 0
-            ? "本次没有引用长期记忆。"
-            : $"引用记忆 · {string.Join("、", _preview.Sources.Select(item => item.Title))}";
+            ? "今天还很安静，也可以自己写一点。"
+            : $"想起了 {_preview.Sources.Count} 件小事：" +
+              string.Join("；", _preview.Sources.Take(2).Select(item =>
+                  item.Content.Length > 24 ? item.Content[..24] + "…" : item.Content));
         DiaryBox.Text = _preview.Body;
         DiaryBox.IsReadOnly = false;
         SaveButton.IsEnabled = true;
@@ -169,18 +165,6 @@ public partial class MemoryJournalWindow : Window
         }
     }
 
-    private void MemoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        _selectedMemory = MemoryList.SelectedItem as MemoryRecord;
-        UpdateButton.IsEnabled = MentionButton.IsEnabled = ForgetButton.IsEnabled = _selectedMemory is not null;
-        MentionButton.Content = _selectedMemory?.MentionDisabled == true ? "恢复主动提起" : "停止主动提起";
-        if (_selectedMemory is not null)
-        {
-            TitleBox.Text = _selectedMemory.Title;
-            ContentBox.Text = _selectedMemory.Content;
-        }
-    }
-
     private void DiaryPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         _selectedDiary = DiaryPicker.SelectedItem as DiaryEntry;
@@ -203,7 +187,10 @@ public partial class MemoryJournalWindow : Window
             SaveButton.IsEnabled = false;
             Sources.Text = "记忆有变化，请先复制需要保留的文字，再重新生成草稿。";
         }
-        MemoryList.ItemsSource = await _memories.ListForUserAsync(LocalPetId);
+        var records = await _memories.ListForUserAsync(LocalPetId);
+        MemoryList.ItemsSource = records.Select(record => new MemoryCard(record.Content,
+            SourceLabel(record.SourceKind) + " · " + record.CreatedAt.ToLocalTime().ToString("M月d日 HH:mm"),
+            record.MentionDisabled ? "已停止主动提起" : "可以自然想起", record)).ToArray();
         var diaries = await _memories.ListDiariesAsync(LocalPetId);
         DiaryPicker.ItemsSource = diaries;
         DiaryPicker.DisplayMemberPath = nameof(DiaryEntry.Title);
@@ -211,12 +198,39 @@ public partial class MemoryJournalWindow : Window
 
     private bool ValidateInput()
     {
-        if (!string.IsNullOrWhiteSpace(TitleBox.Text) && !string.IsNullOrWhiteSpace(ContentBox.Text))
-        {
-            return true;
-        }
+        if (!string.IsNullOrWhiteSpace(ContentBox.Text)) return true;
 
-        WpfMessageBox.Show(this, "请先填写标题和内容。", "有灵");
+        WpfMessageBox.Show(this, "先随意写下一句话就好。", "有灵");
         return false;
     }
+
+    private void MemoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        _selectedMemory = (MemoryList.SelectedItem as MemoryCard)?.Record;
+        UpdateButton.IsEnabled = MentionButton.IsEnabled = ForgetButton.IsEnabled = _selectedMemory is not null;
+        MentionButton.Content = _selectedMemory?.MentionDisabled == true ? "恢复主动提起" : "停止主动提起";
+        if (_selectedMemory is not null)
+        {
+            ContentBox.Text = _selectedMemory.Content;
+            AddButton.Content = "另记一条";
+        }
+        else AddButton.Content = "记下来";
+    }
+
+    private static string SourceLabel(MemorySourceKind kind) => kind switch
+    {
+        MemorySourceKind.ConversationInteraction => "来自聊天",
+        MemorySourceKind.UserApprovedProposal => "你确认过的记忆",
+        _ => "你随手记下的"
+    };
+
+    private static MemoryKind InferKind(string text) =>
+        text.Contains("喜欢", StringComparison.Ordinal) || text.Contains("讨厌", StringComparison.Ordinal) ||
+        text.Contains("习惯", StringComparison.Ordinal)
+            ? MemoryKind.Preference
+            : text.Contains("我叫", StringComparison.Ordinal) || text.Contains("我是", StringComparison.Ordinal)
+                ? MemoryKind.Identity
+                : text.Contains("朋友", StringComparison.Ordinal) || text.Contains("家人", StringComparison.Ordinal)
+                    ? MemoryKind.Relationship
+                    : MemoryKind.SharedEvent;
 }
