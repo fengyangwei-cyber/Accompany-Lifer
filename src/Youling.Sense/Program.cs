@@ -1,9 +1,11 @@
 using Youling.Contracts.Capabilities;
 using Youling.Infrastructure.Windows.Audio;
+using Youling.Infrastructure.Windows.Screen;
 using Youling.Sense.Capabilities;
 using Youling.Sense.Audio;
 using Youling.Sense.Capture;
 using Youling.Sense.Ipc;
+using Youling.Sense.Screen;
 using Youling.Infrastructure.Windows.Platform;
 
 Console.WriteLine("Youling.Sense architecture host");
@@ -12,10 +14,14 @@ Console.WriteLine("Capture adapters start disabled and require capability leases
 
 using var audioPipeline = new WebRtcAudioProcessingPipeline();
 var audioSessionFactory = new WindowsAudioCaptureSessionFactory();
+var windowObservationStore = new WindowActivityObservationStore();
 ICaptureAdapter[] captureAdapters =
 [
     new WindowsMicrophoneCaptureAdapter(audioSessionFactory, audioPipeline),
-    new WindowsSystemAudioCaptureAdapter(audioSessionFactory, audioPipeline)
+    new WindowsSystemAudioCaptureAdapter(audioSessionFactory, audioPipeline),
+    new WindowsWindowEvidenceCaptureAdapter(
+        new WindowsWindowEvidenceSessionFactory(),
+        windowObservationStore)
 ];
 await using var coordinator = new CapabilityLeaseCoordinator(
     captureAdapters,
@@ -66,6 +72,21 @@ if (args is ["--audio-process-loopback-smoke"])
         && result.RemainingActiveLeases == 0
         && result.LeasesRevoked == 2
         && result.Processing.ReferenceFramesProcessed > 0
+            ? 0
+            : 6;
+}
+
+if (args is ["--window-evidence-smoke"])
+{
+    var result = await WindowEvidenceSmokeRunner.RunAsync(
+        coordinator,
+        windowObservationStore);
+    Console.WriteLine(
+        $"Window evidence smoke: observations={result.Observations}; "
+        + $"lease revoked={result.LeasesRevoked}; remaining={result.RemainingActiveLeases}.");
+    return result.Observations > 0
+        && result.LeasesRevoked
+        && result.RemainingActiveLeases == 0
             ? 0
             : 6;
 }
