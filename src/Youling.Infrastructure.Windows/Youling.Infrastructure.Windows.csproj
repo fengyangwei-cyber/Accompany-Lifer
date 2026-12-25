@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <RootNamespace>Youling.Infrastructure.Windows</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
@@ -13,6 +13,7 @@
     </PackageReference>
     <PackageReference Include="SoundFlow" Version="1.4.2" />
     <PackageReference Include="SoundFlow.Extensions.WebRtc.Apm" Version="1.4.2" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
   </ItemGroup>
 </Project>
 

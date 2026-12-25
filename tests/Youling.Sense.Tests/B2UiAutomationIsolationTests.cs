@@ -208,8 +208,8 @@ public sealed class B2UiAutomationIsolationTests
     {
         var client = new IsolatedUiAutomationProbeClient(
             new(
-                "ping.exe",
-                ["-n", "30", "127.0.0.1"]),
+                "cmd.exe",
+                ["/d", "/c", "ping -n 30 127.0.0.1 >nul"]),
             TimeSpan.FromMilliseconds(50));
         var started = System.Diagnostics.Stopwatch.StartNew();
 

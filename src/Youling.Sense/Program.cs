@@ -136,6 +136,28 @@ if (args is ["--uia-probe-smoke"])
             : 6;
 }
 
+if (args is ["--wgc-frame-smoke"])
+{
+    var gate = WindowsGraphicsCaptureGate.CreateForCurrentSystem(
+        new WindowEvidencePolicyOptions
+        {
+            ExcludedProcessIds = [Environment.ProcessId]
+        },
+        uiAutomationProbeClient);
+    var result = await GraphicsCaptureSmokeRunner.RunAsync(coordinator, gate);
+    Console.WriteLine(
+        $"WGC frame smoke: status={result.Status}; size={result.Width}x{result.Height}; "
+        + $"lease revoked={result.LeaseRevoked}; remaining={result.RemainingActiveLeases}; "
+        + $"block={result.BlockReason ?? "none"}.");
+    return result.Status == WindowsGraphicsCaptureStatus.Captured
+        && result.Width > 0
+        && result.Height > 0
+        && result.LeaseRevoked
+        && result.RemainingActiveLeases == 0
+            ? 0
+            : 6;
+}
+
 if (args is ["--audio-device-check"])
 {
     var endpoints = new WindowsAudioDeviceCatalog().GetActiveEndpoints();
