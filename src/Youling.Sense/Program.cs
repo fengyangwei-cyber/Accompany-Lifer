@@ -9,6 +9,7 @@ using Youling.Sense.Ipc;
 using Youling.Sense.Screen;
 using Youling.Sense.Scene;
 using Youling.Sense.UiAutomation;
+using Youling.Sense.Voice;
 using Youling.Infrastructure.Windows.Platform;
 
 if (args is ["--uia-probe-worker"])
@@ -47,6 +48,12 @@ var sceneEvidenceEngine = new SceneEvidenceEngine(
 var sceneEvidenceRuntime = new SceneEvidenceRuntime(
     windowObservationStore,
     sceneEvidenceEngine);
+var localVoiceGate = new LocalVoiceGate();
+var speechOutputInterruption = new SpeechOutputInterruptionController();
+await using var voiceGateRuntime = new VoiceGateRuntime(
+    audioPipeline,
+    localVoiceGate,
+    speechOutputInterruption);
 ICaptureAdapter[] captureAdapters =
 [
     new WindowsMicrophoneCaptureAdapter(audioSessionFactory, audioPipeline),
@@ -138,6 +145,35 @@ if (args is ["--scene-evidence-smoke"])
         : 6;
 }
 
+if (args is ["--voice-gate-smoke"])
+{
+    var frame = new float[LocalVoiceGate.RequiredFrameSamples];
+    for (var sample = 0; sample < frame.Length; sample++)
+    {
+        frame[sample] = (float)(
+            Math.Sin(2d * Math.PI * 440d * sample / 48_000d) * 0.1d);
+    }
+
+    var activation = localVoiceGate.OpenPushToTalk();
+    _ = await localVoiceGate.ProcessFrameAsync(frame);
+    var active = await localVoiceGate.ProcessFrameAsync(frame);
+    activation.Dispose();
+    var disabled = await localVoiceGate.ProcessFrameAsync(frame);
+    Console.WriteLine(
+        $"Voice gate smoke: started={active.UtteranceStarted}; "
+        + $"local transcription={active.AllowTranscription}; "
+        + $"cloud allowed={active.AllowCloudTransmission}; "
+        + $"after stop={disabled.Mode}; "
+        + $"after stop cloud={disabled.AllowCloudTransmission}.");
+    return active.UtteranceStarted
+        && active.AllowTranscription
+        && active.AllowCloudTransmission
+        && disabled.Mode == VoiceGateMode.Disabled
+        && !disabled.AllowCloudTransmission
+            ? 0
+            : 6;
+}
+
 if (args is ["--uia-probe-smoke"])
 {
     var result = await UiAutomationProbeSmokeRunner.RunAsync(
@@ -219,7 +255,8 @@ try
     await Task.WhenAll(
         pipeServer.RunAsync(shutdown.Token),
         leaseMonitor.RunAsync(shutdown.Token),
-        sceneEvidenceRuntime.RunAsync(shutdown.Token));
+        sceneEvidenceRuntime.RunAsync(shutdown.Token),
+        voiceGateRuntime.RunAsync(shutdown.Token));
 }
 catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
 {
