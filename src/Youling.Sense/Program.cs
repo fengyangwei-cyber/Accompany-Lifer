@@ -73,24 +73,17 @@ await coordinator.InitializeAsync();
 
 if (args is ["--dictation-self-test"])
 {
-    // 全程使用内存音频，不连接麦克风或扬声器。
-    using var synth = new System.Speech.Synthesis.SpeechSynthesizer();
-    using var buffer = new MemoryStream();
-    synth.SelectVoiceByHints(System.Speech.Synthesis.VoiceGender.NotSet,
-        System.Speech.Synthesis.VoiceAge.NotSet, 0, new System.Globalization.CultureInfo("zh-CN"));
-    synth.SetOutputToAudioStream(buffer, new System.Speech.AudioFormat.SpeechAudioFormatInfo(
-        48000, System.Speech.AudioFormat.AudioBitsPerSample.Sixteen, System.Speech.AudioFormat.AudioChannel.Mono));
+    // 全程使用内存音频，不连接麦克风或扬声器；合成与识别都走 DeepSeek。
     const string phrase = "今天的天气很好";
-    synth.Speak(phrase);
-    var result = await cloudSpeech.RecognizeAsync(buffer.ToArray(), default);
+    using var buffer = new MemoryStream();
+    await cloudSpeech.SynthesizeAsync(phrase, "stella", buffer, default);
+    var result = await cloudSpeech.RecognizeWaveAsync(buffer.ToArray(), default);
     var matched = result.TrimEnd('。', '.', '！') == phrase;
-    Console.WriteLine($"DeepSeek cloud speech recognition round trip: {matched}.");
+    Console.WriteLine($"DeepSeek cloud synthesis / recognition round trip: {matched}.");
     const string wake = "你好小绒";
     using var sample = new MemoryStream();
-    synth.SetOutputToAudioStream(sample, new System.Speech.AudioFormat.SpeechAudioFormatInfo(
-        48000, System.Speech.AudioFormat.AudioBitsPerSample.Sixteen, System.Speech.AudioFormat.AudioChannel.Mono));
-    synth.Speak(wake);
-    var wakeText = await cloudSpeech.RecognizeAsync(sample.ToArray(), default);
+    await cloudSpeech.SynthesizeAsync(wake, "tide", sample, default);
+    var wakeText = await cloudSpeech.RecognizeWaveAsync(sample.ToArray(), default);
     var hit = DictationServer.MatchKeyword(wakeText, wake) == wake;
     var rejected = DictationServer.MatchKeyword(result, wake) == "";
     Console.WriteLine($"Keyword matched: {hit} ({wakeText}), unrelated sentence ignored: {rejected}.");

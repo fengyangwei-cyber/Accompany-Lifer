@@ -47,12 +47,22 @@ public sealed class DeepSeekSpeechClient : IDisposable
 
     public async Task<string> RecognizeAsync(ReadOnlyMemory<byte> pcm48k, CancellationToken token)
     {
-        var (policy, key) = Ready();
         if (pcm48k.Length < 9_600 || pcm48k.Length > 16_000_000 || pcm48k.Length % 2 != 0)
             return "";
         using var wav = WrapWave(pcm48k.Span);
+        return await RecognizeWaveAsync(wav.ToArray(), token);
+    }
+
+    public async Task<string> RecognizeWaveAsync(ReadOnlyMemory<byte> wave, CancellationToken token)
+    {
+        var (policy, key) = Ready();
+        var bytes = wave.ToArray();
+        if (bytes.Length is < 44 or > 8 * 1024 * 1024 || bytes[0] != 'R' || bytes[1] != 'I' ||
+            bytes[2] != 'F' || bytes[3] != 'F' || bytes[8] != 'W' || bytes[9] != 'A' ||
+            bytes[10] != 'V' || bytes[11] != 'E')
+            throw new DeepSeekSpeechException("bad_request", "录音不是有效的 WAV 文件。");
         using var form = new MultipartFormDataContent();
-        using var audio = new ByteArrayContent(wav.ToArray());
+        using var audio = new ByteArrayContent(bytes);
         audio.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
         form.Add(audio, "file", "dictation.wav");
         using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/tools/asr") { Content = form };

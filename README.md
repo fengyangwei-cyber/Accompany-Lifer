@@ -35,7 +35,7 @@ dotnet test Youling.slnx -c Release --no-build
 .\Start-Youling.ps1 -Verify
 ```
 
-听写自检用系统合成的一段固定测试音频调用真实 DeepSeek 听写，不开麦克风、不外放，会计入少量语音用量。桌面验证也会使用真实 API 并可能计费，需要已配置 DeepSeek、允许云端语音和点击说话、启用 AI 且未暂停。它使用固定测试对话，检查采集关闭状态、桌宠显示、问答、打断、清空、离线安全、专注和设置窗口，在系统临时目录生成 Youling-Smoke.png。
+听写自检先让 DeepSeek 合成两段固定测试语音，再交给 DeepSeek 听写并核对唤醒词；不开麦克风、不外放，会计入少量语音用量。桌面验证也会使用真实 API 并可能计费，需要已配置 DeepSeek、允许云端语音和点击说话、启用 AI 且未暂停。它使用固定测试对话，检查采集关闭状态、桌宠显示、问答、打断、清空、离线安全、专注和设置窗口，在系统临时目录生成 Youling-Smoke.png。
 
 可选语音合成验证会分别请求 `stella` 与 `tide` 两个音色，并检查返回 WAV 的时长和声道：`dotnet run --project tests/Youling.Desktop.Smoke -c Release --no-build -- --voice "$env:TEMP\Youling-voice-check"`。未启用云端语音时跳过在线请求。
 
