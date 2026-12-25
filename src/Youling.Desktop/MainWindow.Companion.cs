@@ -225,9 +225,11 @@ public partial class MainWindow
             {
                 var notes = await ContextAsync(message, operation.Token);
                 var shouldSpeak = (live || _preferences.ReadAloud) && !Frozen && CloudSpeechReady;
-                if (shouldSpeak) voiceStream = BeginSpeechStream();
+                var thinking = !live && CloudReady && Thinking.IsChecked == true;
+                if (shouldSpeak)
+                    voiceStream = BeginSpeechStream(VoiceLeadCache.SelectKind(message, thinking));
                 var answer = await _dialogue.AskAsync(message, operation.Token, _preferences.Name,
-                    !live && CloudReady && Thinking.IsChecked == true, notes: notes, progress: partial =>
+                    thinking, notes: notes, progress: partial =>
                     {
                         if (voiceStream != null) FeedSpeechStream(voiceStream, partial);
                         if (!_closed && operation == _operation && partial.Length - _streamLength >= 8)

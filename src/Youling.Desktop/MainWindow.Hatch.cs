@@ -1,4 +1,5 @@
 using System.Windows;
+using Youling.Desktop.Integration;
 using Youling.Desktop.Rendering;
 
 namespace Youling.Desktop;
@@ -22,6 +23,8 @@ public partial class MainWindow
         var window = new HatchWindow(_preferences, _spirit, CloudReady ? _dialogue : null) { Owner = this };
         if (window.ShowDialog() != true) return;
         _preferences = window.Profile;
+        if (_preferences.ReadAloud)
+            VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
         PetName.Text = _preferences.Name;
         LoadSpirit();
         Clear_Click(sender, e);

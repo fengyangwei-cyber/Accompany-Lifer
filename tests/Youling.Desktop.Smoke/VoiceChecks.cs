@@ -23,6 +23,10 @@ internal static class VoiceChecks
             var tail = comma.Complete("如果你今天真的很累，就先休息一下。");
             if (tail.Count != 1 || tail[0] != "就先休息一下。")
                 throw new InvalidDataException("收尾文字没有完整送入语音合成。");
+            if (VoiceLeadCache.SelectKind("今天有点累，想和你说说", false) != VoiceLeadKind.Comfort ||
+                VoiceLeadCache.SelectKind("帮我分析一个复杂问题", true) != VoiceLeadKind.Thinking ||
+                VoiceLeadCache.SelectKind("今天中午吃了面条", false) != VoiceLeadKind.Listening)
+                throw new InvalidDataException("语音接话语气选择错误。");
             Console.WriteLine("Streaming speech chunker OK");
             using (var probe = new DeepSeekSpeechClient())
             {

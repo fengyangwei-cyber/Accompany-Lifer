@@ -27,6 +27,8 @@ internal static class ArchetypeChecks
             }
             foreach (var profile in ArchetypeCatalog.All.Append(ArchetypeCatalog.Match("安静、有点温柔的原创小灵")))
             {
+                if (NeuralVoiceCatalog.Resolve(profile.RecommendedVoice).DisplayName != profile.RecommendedVoice)
+                    throw new InvalidDataException("原型推荐声音不存在：" + profile.RecommendedVoice);
                 var png = ArchetypeArtwork.Render(profile);
                 using var bitmap = SKBitmap.Decode(png) ?? throw new InvalidDataException("原型图片解码失败");
                 var opaque = bitmap.Pixels.Count(pixel => pixel.Alpha > 80);

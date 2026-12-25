@@ -21,6 +21,7 @@ internal partial class HatchWindow : Window
     private PhotoSubject? _photo;
     private byte[]? _photoPng;
     private byte[]? _archetypePng;
+    private ArchetypeProfile? _selectedArchetype;
     private bool _ideaMode;
     private byte[]? _png;
     private int _generation;
@@ -171,13 +172,14 @@ internal partial class HatchWindow : Window
     private void ApplyArchetype(ArchetypeProfile profile, string message)
     {
         _archetypePng = ArchetypeArtwork.Render(profile);
+        _selectedArchetype = profile;
         _png = _archetypePng;
         PetName.Text = profile.Name;
         Story.Text = profile.Story;
         Temper.SelectedIndex = Math.Clamp(profile.Temperament, 0, 2);
         StyleChoice.SelectedIndex = Math.Clamp(profile.Style, 0, 2);
         Face.Value = Math.Clamp(profile.FaceY, 10, 90);
-        MatchInfo.Text = $"{profile.Name}\n{profile.Summary}";
+        MatchInfo.Text = $"{profile.Name}\n{profile.Summary}\n推荐声音：{profile.RecommendedVoice}";
         Status.Text = message;
         Refresh();
     }
@@ -237,7 +239,10 @@ internal partial class HatchWindow : Window
             WpfMessageBox.Show(this,"替换当前外观和故事？现有记忆和日记仍会保留。","有灵",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try
         {
-            Profile = Profile with { Name = PetName.Text.Trim() };
+            var voice = _ideaMode && _archetypePng != null && _selectedArchetype != null
+                ? NeuralVoiceCatalog.Resolve(_selectedArchetype.RecommendedVoice).DisplayName
+                : Profile.Voice;
+            Profile = Profile with { Name = PetName.Text.Trim(), Voice = voice };
             Profile.Save();
             Current.Save();
             DialogResult = true;

@@ -154,11 +154,11 @@ public partial class MainWindow
             return;
         }
         VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
-        var session = BeginSpeechStream();
+        var session = BeginSpeechStream(VoiceLeadCache.SelectKindForReply(ReplyBody.Text));
         if (session != null) CompleteSpeechStream(session, ReplyBody.Text);
     }
 
-    private SpeechStreamSession? BeginSpeechStream()
+    private SpeechStreamSession? BeginSpeechStream(VoiceLeadKind leadKind)
     {
         if (!CloudSpeechReady) return null;
         StopReading();
@@ -168,7 +168,7 @@ public partial class MainWindow
         _prompt = new object();
         var job = new CancellationTokenSource(TimeSpan.FromSeconds(95));
         _speechJob = job;
-        var session = new SpeechStreamSession(serial, job);
+        var session = new SpeechStreamSession(serial, job, leadKind);
         _speechStream = session;
         SetMouth(true);
         UpdateActions();
@@ -234,7 +234,7 @@ public partial class MainWindow
         Directory.CreateDirectory(directory);
         try
         {
-            if (VoiceLeadCache.TryCopyLead(VoiceProfile(), directory, out var lead))
+            if (VoiceLeadCache.TryCopyLead(VoiceProfile(), session.LeadKind, directory, out var lead))
             {
                 await session.Audio.Writer.WriteAsync(lead, token);
                 Feedback.Text = "我在听，也在整理回答…";
@@ -320,10 +320,11 @@ public partial class MainWindow
 
     private NeuralVoiceProfile VoiceProfile() => NeuralVoiceCatalog.Resolve(_preferences.Voice);
 
-    private sealed class SpeechStreamSession(int serial, CancellationTokenSource job)
+    private sealed class SpeechStreamSession(int serial, CancellationTokenSource job, VoiceLeadKind leadKind)
     {
         private int _cancelled;
         public int Serial { get; } = serial;
+        public VoiceLeadKind LeadKind { get; } = leadKind;
         public CancellationTokenSource Job { get; } = job;
         public StreamingTextChunker Chunker { get; } = new();
         public Channel<string> Text { get; } = Channel.CreateUnbounded<string>();
