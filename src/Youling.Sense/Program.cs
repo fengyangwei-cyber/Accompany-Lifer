@@ -8,6 +8,7 @@ using Youling.Sense.Capture;
 using Youling.Sense.Ipc;
 using Youling.Sense.Screen;
 using Youling.Sense.Scene;
+using Youling.Sense.Safety;
 using Youling.Sense.UiAutomation;
 using Youling.Sense.Voice;
 using Youling.Infrastructure.Windows.Platform;
@@ -50,6 +51,7 @@ var sceneEvidenceRuntime = new SceneEvidenceRuntime(
     sceneEvidenceEngine);
 var localVoiceGate = new LocalVoiceGate();
 var speechOutputInterruption = new SpeechOutputInterruptionController();
+var offlineSafetyEngine = new OfflineSafetyEngine();
 await using var voiceGateRuntime = new VoiceGateRuntime(
     audioPipeline,
     localVoiceGate,
@@ -170,6 +172,28 @@ if (args is ["--voice-gate-smoke"])
         && active.AllowCloudTransmission
         && disabled.Mode == VoiceGateMode.Disabled
         && !disabled.AllowCloudTransmission
+            ? 0
+            : 6;
+}
+
+if (args is ["--offline-safety-smoke"])
+{
+    var quoted = offlineSafetyEngine.Evaluate(new(
+        RiskTextSource.SystemMedia,
+        "我现在想死",
+        IsCurrent: true));
+    var direct = offlineSafetyEngine.Evaluate(new(
+        RiskTextSource.UserDirectSpeech,
+        "我现在想死",
+        IsCurrent: true));
+    Console.WriteLine(
+        $"Offline safety smoke: media level={quoted.Level}; direct level={direct.Level}; "
+        + $"stop entertainment={direct.StopEntertainment}; "
+        + $"help card={direct.ShowHelpCard}; template={direct.TemplateId}.");
+    return quoted.Level == SafetyLevel.None
+        && direct.Level == SafetyLevel.ImmediateDanger
+        && direct.StopEntertainment
+        && direct.ShowHelpCard
             ? 0
             : 6;
 }
