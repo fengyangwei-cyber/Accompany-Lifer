@@ -36,6 +36,34 @@ internal static class VoiceChecks
                     return 0;
                 }
             }
+            if (Environment.GetEnvironmentVariable("YOULING_PCM_ONLY") is { Length: > 0 } pcmRequest)
+            {
+                using var client = new DeepSeekSpeechClient();
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var profile = NeuralVoiceCatalog.Resolve(pcmRequest == "1" ? "星晓 · 自然女声" : pcmRequest);
+                var session = client.OpenPcmStreamAsync(profile.ApiVoice, deadline.Token).GetAwaiter().GetResult();
+                long firstByteMs = 0, total = 0;
+                long firstAudioMs = 0;
+                using var player = pcmRequest == "1" ? null : new PcmStreamPlayer(profile, 35, () =>
+                    firstAudioMs = watch.ElapsedMilliseconds);
+                try
+                {
+                    session.EnqueueText("你好，我在听。");
+                    session.CompleteText();
+                    while (session.ReceivePcmAsync(deadline.Token).GetAwaiter().GetResult() is { } chunk)
+                    {
+                        if (firstByteMs == 0) firstByteMs = watch.ElapsedMilliseconds;
+                        total += chunk.Length;
+                        player?.AddPcm(chunk);
+                    }
+                    if (player != null) player.CompleteAsync(deadline.Token).GetAwaiter().GetResult();
+                }
+                finally { session.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+                if (total < 9_600) throw new InvalidDataException("PCM 数据不足。");
+                Console.WriteLine($"PCM streaming OK: {profile.Id}, first byte {firstByteMs}ms, audio start {firstAudioMs}ms, {total} bytes, {total / 48000d:F1}s");
+                return 0;
+            }
             for (var i = 0; i < NeuralVoiceCatalog.Voices.Count; i++)
             {
                 var profile = NeuralVoiceCatalog.Voices[i];

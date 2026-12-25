@@ -49,7 +49,9 @@ public partial class MainWindow
     private async Task<string?> ContextAsync(string message, CancellationToken token)
     {
         if (!CloudReady) return null;
+        var archetype = _spirit == null ? null : ArchetypeCatalog.Find(_spirit.ArchetypeId)?.Name;
         var identity = _spirit == null ? null :
+            (archetype == null ? "" : "伙伴原型：" + archetype + "。") +
             "伙伴由用户选择的物品或原型孵化。动作性格：" +
             new[] { "好奇", "活泼", "安静" }[Math.Clamp(_spirit.Temperament, 0, 2)] +
             (string.IsNullOrWhiteSpace(_spirit.Story) ? "" :

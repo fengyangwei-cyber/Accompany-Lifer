@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -24,9 +25,11 @@ public sealed class DeepSeekSpeechClient : IDisposable
     private readonly HttpClient _client;
     private readonly Func<(CloudPreferences Policy, string Key)> _access;
     private readonly CloudUsageLedger _ledger;
+    private readonly Func<ClientWebSocket> _webSocketFactory;
 
     public DeepSeekSpeechClient(HttpMessageHandler? transport = null,
-        Func<(CloudPreferences, string)>? access = null, string? usageFile = null)
+        Func<(CloudPreferences, string)>? access = null, string? usageFile = null,
+        Func<ClientWebSocket>? webSocketFactory = null)
     {
         _client = new(transport ?? new HttpClientHandler { AllowAutoRedirect = false })
         {
@@ -34,6 +37,7 @@ public sealed class DeepSeekSpeechClient : IDisposable
         };
         _access = access ?? Load;
         _ledger = new(usageFile ?? CloudPreferences.UsageFile);
+        _webSocketFactory = webSocketFactory ?? (() => new ClientWebSocket());
     }
 
     public bool IsConfigured
@@ -114,6 +118,40 @@ public sealed class DeepSeekSpeechClient : IDisposable
         if (!ValidateAndNormalizeWave(bytes, response.Content.Headers.ContentLength))
             throw new DeepSeekSpeechException("incomplete_audio", "DeepSeek 语音在播放前中断，请重试。");
         await output.WriteAsync(bytes, token);
+    }
+
+    public async Task<DeepSeekPcmSession> OpenPcmStreamAsync(string voiceId, CancellationToken token)
+    {
+        if (voiceId is not ("stella" or "tide"))
+            throw new ArgumentException("不支持的 DeepSeek 音色。", nameof(voiceId));
+        var (policy, key) = Ready();
+        var socket = _webSocketFactory();
+        socket.Options.SetRequestHeader("Authorization", "Bearer " + key);
+        try { _ledger.Record(DateTime.Now, policy); }
+        catch (InvalidOperationException ex)
+        {
+            socket.Dispose();
+            throw new DeepSeekSpeechException("quota", ex.Message, ex);
+        }
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(12));
+        try
+        {
+            await socket.ConnectAsync(new Uri(
+                $"wss://api.deepseek.com/v1/tools/tts?voice_id={voiceId}&format=pcm&filter_markdown=true"),
+                deadline.Token);
+            return new DeepSeekPcmSession(socket);
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            socket.Dispose();
+            throw new DeepSeekSpeechException("timeout", "连接 DeepSeek 流式语音超时。");
+        }
+        catch (WebSocketException ex)
+        {
+            socket.Dispose();
+            throw new DeepSeekSpeechException("network", "无法连接 DeepSeek 流式语音。", ex);
+        }
     }
 
     public static MemoryStream WrapWave(ReadOnlySpan<byte> pcm)

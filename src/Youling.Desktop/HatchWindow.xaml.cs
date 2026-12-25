@@ -22,6 +22,7 @@ internal partial class HatchWindow : Window
     private byte[]? _photoPng;
     private byte[]? _archetypePng;
     private ArchetypeProfile? _selectedArchetype;
+    private readonly string _initialArchetypeId;
     private bool _ideaMode;
     private byte[]? _png;
     private int _generation;
@@ -38,6 +39,7 @@ internal partial class HatchWindow : Window
         _renderer = new(manifest, 440, 440);
         Preview.Source = _renderer.Surface;
         _existing = asset != null;
+        _initialArchetypeId = asset?.ArchetypeId ?? "";
         Reset.IsEnabled = _existing;
         PetName.Text = profile.Name;
         Face.Value = asset?.FaceY ?? 50;
@@ -97,7 +99,9 @@ internal partial class HatchWindow : Window
     }
 
     private SpiritAsset Current => new(_png!, Story.Text.Trim(), (int)Face.Value,
-        Math.Max(0,StyleChoice.SelectedIndex), Math.Max(0,Temper.SelectedIndex));
+        Math.Max(0,StyleChoice.SelectedIndex), Math.Max(0,Temper.SelectedIndex),
+        _ideaMode ? _selectedArchetype?.Id ?? _initialArchetypeId
+            : _photoPng != null ? "" : _initialArchetypeId);
 
     private void Adjust(object sender, RoutedEventArgs e)
     {

@@ -7,7 +7,8 @@ using Youling.Application.Expressions;
 
 namespace Youling.Desktop.Rendering;
 
-public sealed record SpiritAsset(byte[] Png, string Story, int FaceY, int Style, int Temperament)
+public sealed record SpiritAsset(byte[] Png, string Story, int FaceY, int Style, int Temperament,
+    string ArchetypeId = "")
 {
     private static string Location => Path.Combine(CloudPreferences.DirectoryPath, "spirit.json");
     public void Save() => CloudPreferences.Write(Location, JsonSerializer.SerializeToUtf8Bytes(this));

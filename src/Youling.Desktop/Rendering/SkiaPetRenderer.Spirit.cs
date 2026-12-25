@@ -1,5 +1,6 @@
 using SkiaSharp;
 using Youling.Application.Expressions;
+using Youling.Desktop.Integration;
 
 namespace Youling.Desktop.Rendering;
 
@@ -35,6 +36,7 @@ public sealed partial class SkiaPetRenderer
         c.Save();
         c.Translate(w*.5f,h*.52f+bob);
         if (happy && moving) c.RotateDegrees(4*MathF.Sin(time*6));
+        DrawArchetypeAccents(c, asset.ArchetypeId, time, dx, dy, accent, ink);
         foreach (var side in new[]{-1,1})
         {
             var foot = new SKRect(side*dx*.44f-24,dy-12,side*dx*.44f+24,dy+21);
@@ -71,5 +73,90 @@ public sealed partial class SkiaPetRenderer
             c.DrawPath(mouth,line);
         }
         c.Restore();
+    }
+
+    private static void DrawArchetypeAccents(SKCanvas canvas, string archetypeId, float time,
+        float dx, float dy, SKPaint accent, SKPaint ink)
+    {
+        if (string.IsNullOrEmpty(archetypeId)) return;
+        using var soft = new SKPaint
+        {
+            Color = accent.Color.WithAlpha(165), IsAntialias = true, Style = SKPaintStyle.Stroke,
+            StrokeWidth = 3, StrokeCap = SKStrokeCap.Round
+        };
+        using var glow = new SKPaint { Color = accent.Color.WithAlpha(180), IsAntialias = true };
+        switch (archetypeId)
+        {
+            case "fish":
+                for (var index = 0; index < 4; index++)
+                {
+                    var rise = (time * 18 + index * 24) % 92;
+                    canvas.DrawCircle(-dx - 28 + index * 8, -dy + 72 - rise, 4 + index % 2, soft);
+                }
+                break;
+            case "dragon":
+                for (var index = 0; index < 3; index++)
+                {
+                    var angle = time * .9f + index * 2.1f;
+                    var x = MathF.Cos(angle) * (dx + 28);
+                    var y = -dy * .65f + MathF.Sin(angle) * 24;
+                    canvas.DrawCircle(x, y, 5, glow);
+                    canvas.DrawLine(x - 9, y, x + 9, y, soft);
+                    canvas.DrawLine(x, y - 9, x, y + 9, soft);
+                }
+                break;
+            case "abyss":
+                for (var index = 0; index < 5; index++)
+                {
+                    var angle = time * .55f + index * 1.26f;
+                    var radiusX = dx + 36;
+                    var radiusY = dy * .62f;
+                    canvas.DrawCircle(MathF.Cos(angle) * radiusX, MathF.Sin(angle) * radiusY,
+                        4 + index % 2, glow);
+                }
+                break;
+            case "cultivator":
+                var drift = MathF.Sin(time * .8f) * 9;
+                canvas.DrawArc(new SKRect(-dx - 56 + drift, -dy * .5f, -dx - 8 + drift, -dy * .5f + 28),
+                    180, 210, false, soft);
+                canvas.DrawArc(new SKRect(dx + 10 - drift, dy * .28f, dx + 56 - drift, dy * .28f + 26),
+                    160, 200, false, soft);
+                canvas.DrawRoundRect(new SKRect(dx - 20, -dy - 8, dx + 18, -dy + 32), 4, 4, soft);
+                canvas.DrawLine(dx - 1, -dy + 2, dx - 1, -dy + 22, glow);
+                break;
+            case "flame":
+                for (var index = 0; index < 5; index++)
+                {
+                    var rise = (time * 28 + index * 19) % 95;
+                    var x = -dx + index * 26 + MathF.Sin(time * 2 + index) * 7;
+                    canvas.DrawCircle(x, dy - 12 - rise, 3 + index % 2, glow);
+                }
+                break;
+            case "fox":
+                for (var index = 0; index < 4; index++)
+                {
+                    var angle = time * (index % 2 == 0 ? .7f : -.55f) + index;
+                    var x = MathF.Cos(angle) * (dx + 20);
+                    var y = MathF.Sin(angle * 1.3f) * dy * .52f;
+                    canvas.DrawOval(x, y, 6, 3, glow);
+                }
+                break;
+            case "robot":
+                var scan = MathF.Sin(time * 1.4f) * dx * .55f;
+                canvas.DrawRoundRect(new SKRect(-dx - 20, -dy * .35f + scan, -dx - 9, -dy * .35f + scan + 26),
+                    4, 4, glow);
+                canvas.DrawRoundRect(new SKRect(dx + 9, dy * .15f - scan, dx + 20, dy * .15f - scan + 26),
+                    4, 4, glow);
+                canvas.DrawLine(-dx - 42, -dy * .82f, -dx - 18, -dy * .82f, soft);
+                canvas.DrawLine(dx + 18, dy * .68f, dx + 42, dy * .68f, soft);
+                break;
+            default:
+                for (var index = 0; index < 4; index++)
+                {
+                    var angle = time * .6f + index * 1.57f;
+                    canvas.DrawCircle(MathF.Cos(angle) * (dx + 25), MathF.Sin(angle) * dy * .6f, 4, glow);
+                }
+                break;
+        }
     }
 }

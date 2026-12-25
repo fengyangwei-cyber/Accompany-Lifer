@@ -180,6 +180,11 @@ public partial class MainWindow
     private void FeedSpeechStream(SpeechStreamSession session, string cumulative)
     {
         if (session.Job.IsCancellationRequested) return;
+        if (cumulative.Length > session.RawFedLength)
+        {
+            session.NativeText.Writer.TryWrite(cumulative[session.RawFedLength..]);
+            session.RawFedLength = cumulative.Length;
+        }
         foreach (var chunk in session.Chunker.Feed(cumulative)) session.Text.Writer.TryWrite(chunk);
     }
 
@@ -188,9 +193,108 @@ public partial class MainWindow
         if (session.Job.IsCancellationRequested) return;
         foreach (var chunk in session.Chunker.Complete(answer)) session.Text.Writer.TryWrite(chunk);
         session.Text.Writer.TryComplete();
+        session.NativeText.Writer.TryComplete();
     }
 
     private async Task RunSpeechStreamAsync(SpeechStreamSession session)
+    {
+        var token = session.Job.Token;
+        var finishedByFallback = false;
+        string? leadFile = null;
+        Task? leadPlayback = null;
+        try
+        {
+            var profile = VoiceProfile();
+            var directory = Path.Combine(Path.GetTempPath(), "Youling", "voice");
+            Directory.CreateDirectory(directory);
+            if (VoiceLeadCache.TryCopyLead(profile, session.LeadKind, directory, out var copiedLead))
+            {
+                leadFile = copiedLead;
+                session.LeadAlreadyPlayed = true;
+                leadPlayback = PlayAndWaitAsync(leadFile, token);
+            }
+            using var client = new DeepSeekSpeechClient();
+            await using var pcm = await client.OpenPcmStreamAsync(profile.ApiVoice, token);
+            using var player = new PcmStreamPlayer(profile, _preferences.Volume, () =>
+            {
+                session.NativePlaybackStarted = true;
+                ReportAudioStarted();
+                Feedback.Text = "正在用 DeepSeek 实时语音回应…";
+            }, deferStart: leadPlayback != null);
+            var send = SendPcmTextAsync(session, pcm, token);
+            var receive = ReceivePcmAndPlayAsync(pcm, player, token);
+            if (leadPlayback != null)
+            {
+                await leadPlayback;
+                leadPlayback = null;
+                if (leadFile != null) TryDelete(leadFile);
+                leadFile = null;
+                player.Start();
+            }
+            var first = await Task.WhenAny(send, receive);
+            if (first.IsFaulted) session.Job.Cancel();
+            await Task.WhenAll(send, receive);
+            await player.CompleteAsync(token);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (IsStreamFallbackError(ex) && !session.NativePlaybackStarted &&
+            !token.IsCancellationRequested)
+        {
+            // 连接或首包失败时退回短句 WAV 播放；已经开始出声后不重播，避免重复说话。
+            if (Environment.GetEnvironmentVariable("YOULING_VERIFY") == "1")
+                Console.WriteLine($"Native PCM fallback: {ex.GetType().Name}: {ex.Message}");
+            if (leadPlayback != null)
+            {
+                try { await leadPlayback; }
+                catch (Exception leadError) when (leadError is OperationCanceledException or IOException
+                    or InvalidOperationException or COMException) { }
+                leadPlayback = null;
+            }
+            if (leadFile != null)
+            {
+                TryDelete(leadFile);
+                leadFile = null;
+            }
+            await RunFallbackSpeechStreamAsync(session);
+            finishedByFallback = true;
+        }
+        catch (DeepSeekSpeechException ex)
+        {
+            if (!_closed && session.Serial == _speechSerial)
+                Feedback.Text = CloudSpeechMessage(ex.Code);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
+            or ArgumentException or UriFormatException or COMException or System.Net.WebSockets.WebSocketException)
+        {
+            if (!_closed && session.Serial == _speechSerial)
+                Feedback.Text = "朗读未完成，仍可阅读文字。";
+        }
+        finally
+        {
+            if (leadFile != null) TryDelete(leadFile);
+            if (!finishedByFallback && !_closed && session.Serial == _speechSerial)
+                _ = Dispatcher.InvokeAsync(() => FinishSpeech(session.Serial));
+        }
+    }
+
+    private async Task SendPcmTextAsync(SpeechStreamSession session, DeepSeekPcmSession pcm,
+        CancellationToken token)
+    {
+        await foreach (var delta in session.NativeText.Reader.ReadAllAsync(token)) pcm.EnqueueText(delta);
+        pcm.CompleteText();
+    }
+
+    private static async Task ReceivePcmAndPlayAsync(DeepSeekPcmSession pcm, PcmStreamPlayer player,
+        CancellationToken token)
+    {
+        while (await pcm.ReceivePcmAsync(token) is { } chunk) player.AddPcm(chunk);
+    }
+
+    private static bool IsStreamFallbackError(Exception ex) =>
+        ex is DeepSeekSpeechException or System.Net.WebSockets.WebSocketException or IOException
+            or InvalidOperationException or COMException;
+
+    private async Task RunFallbackSpeechStreamAsync(SpeechStreamSession session)
     {
         var token = session.Job.Token;
         string? currentFile = null;
@@ -228,13 +332,26 @@ public partial class MainWindow
         }
     }
 
+    private void ReportAudioStarted()
+    {
+        _audioPlayCount++;
+        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(_speechStartedAt).TotalMilliseconds;
+        if (Environment.GetEnvironmentVariable("YOULING_VERIFY") == "1")
+        {
+            Console.WriteLine(_audioPlayCount == 1
+                ? $"Voice first audio: {elapsed:F0} ms"
+                : $"Voice audio #{_audioPlayCount}: {elapsed:F0} ms");
+        }
+    }
+
     private async Task ProduceSpeechFilesAsync(SpeechStreamSession session, CancellationToken token)
     {
         var directory = Path.Combine(Path.GetTempPath(), "Youling", "voice");
         Directory.CreateDirectory(directory);
         try
         {
-            if (VoiceLeadCache.TryCopyLead(VoiceProfile(), session.LeadKind, directory, out var lead))
+            if (!session.LeadAlreadyPlayed &&
+                VoiceLeadCache.TryCopyLead(VoiceProfile(), session.LeadKind, directory, out var lead))
             {
                 await session.Audio.Writer.WriteAsync(lead, token);
                 Feedback.Text = "我在听，也在整理回答…";
@@ -288,14 +405,7 @@ public partial class MainWindow
         MediaPlayer? player = null;
         await Dispatcher.InvokeAsync(() =>
         {
-            _audioPlayCount++;
-            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(_speechStartedAt).TotalMilliseconds;
-            if (Environment.GetEnvironmentVariable("YOULING_VERIFY") == "1")
-            {
-                Console.WriteLine(_audioPlayCount == 1
-                    ? $"Voice first audio: {elapsed:F0} ms"
-                    : $"Voice audio #{_audioPlayCount}: {elapsed:F0} ms");
-            }
+            ReportAudioStarted();
             player = new MediaPlayer { Volume = _preferences.Volume / 100d, SpeedRatio = VoiceProfile().Speed };
             _player = player;
             _speechFile = path;
@@ -327,6 +437,10 @@ public partial class MainWindow
         public VoiceLeadKind LeadKind { get; } = leadKind;
         public CancellationTokenSource Job { get; } = job;
         public StreamingTextChunker Chunker { get; } = new();
+        public Channel<string> NativeText { get; } = Channel.CreateUnbounded<string>();
+        public int RawFedLength { get; set; }
+        public bool NativePlaybackStarted { get; set; }
+        public bool LeadAlreadyPlayed { get; set; }
         public Channel<string> Text { get; } = Channel.CreateUnbounded<string>();
         public Channel<string> Audio { get; } = Channel.CreateUnbounded<string>();
         public Task Run { get; set; } = Task.CompletedTask;
@@ -334,6 +448,7 @@ public partial class MainWindow
         {
             if (Interlocked.Exchange(ref _cancelled, 1) != 0) return;
             Text.Writer.TryComplete();
+            NativeText.Writer.TryComplete();
             try { Job.Cancel(); }
             catch (ObjectDisposedException) { }
         }
