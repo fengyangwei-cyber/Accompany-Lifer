@@ -404,6 +404,16 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
                 lease.Capability);
         }
 
+        if (!HasValidSystemAudioScope(lease.Capability, grant.SystemAudioScope))
+        {
+            return Reject(
+                grant,
+                CapabilityLeaseResult.RejectedInvalidMessage,
+                "System-audio scope is missing or invalid for this capability.",
+                lease.LeaseId,
+                lease.Capability);
+        }
+
         if (!_adapters.TryGetValue(lease.Capability, out var adapter))
         {
             return Reject(
@@ -426,7 +436,8 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
 
         if (FindActiveLease(lease.LeaseId) is { } leaseWithSameId)
         {
-            if (leaseWithSameId.Lease == lease)
+            if (leaseWithSameId.Lease == lease
+                && leaseWithSameId.SystemAudioScope == grant.SystemAudioScope)
             {
                 return Acknowledge(
                     grant,
@@ -458,11 +469,12 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
         }
 
         var registration = AddRegistration(adapter);
-        AddActiveLease(new ActiveLease(lease, registration));
+        AddActiveLease(new ActiveLease(lease, registration, grant.SystemAudioScope));
+        var activation = new CaptureActivation(lease, grant.SystemAudioScope);
 
         try
         {
-            await adapter.StartAsync(cancellationToken).ConfigureAwait(false);
+            await adapter.StartAsync(activation, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -902,6 +914,26 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
     private static bool IsCommonMessageValid(CapabilityProtocolMessage message) =>
         message.MessageId != Guid.Empty && message.SentAt != default;
 
+    private static bool HasValidSystemAudioScope(
+        CapabilityKind capability,
+        SystemAudioCaptureScope? scope)
+    {
+        if (capability != CapabilityKind.SystemAudio)
+        {
+            return scope is null;
+        }
+
+        return scope is not null
+            && (scope.Mode switch
+            {
+                SystemAudioCaptureMode.TargetProcessTree =>
+                    scope.TargetProcessId is > 0,
+                SystemAudioCaptureMode.DeviceLoopback =>
+                    scope.TargetProcessId is null,
+                _ => false
+            });
+    }
+
     private void ThrowIfDisposed()
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
@@ -947,7 +979,10 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
         }
     }
 
-    private sealed record ActiveLease(SensorLease Lease, CaptureRegistration Registration);
+    private sealed record ActiveLease(
+        SensorLease Lease,
+        CaptureRegistration Registration,
+        SystemAudioCaptureScope? SystemAudioScope);
 
     private sealed class CaptureRegistration(
         ICaptureAdapter adapter,

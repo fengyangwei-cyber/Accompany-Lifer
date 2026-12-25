@@ -12,9 +12,13 @@ public interface ICaptureAdapter
     bool IsCapturing { get; }
     event EventHandler<CaptureProbeObservedEventArgs>? ProbeObserved;
 
-    ValueTask StartAsync(CancellationToken cancellationToken);
+    ValueTask StartAsync(CaptureActivation activation, CancellationToken cancellationToken);
     ValueTask StopAsync(CancellationToken cancellationToken);
 }
+
+public sealed record CaptureActivation(
+    SensorLease Lease,
+    SystemAudioCaptureScope? SystemAudioScope);
 
 /// <summary>
 /// 只用于 B0 假采集器和后续最小测试的无原文探针，不是屏幕或音频载荷。

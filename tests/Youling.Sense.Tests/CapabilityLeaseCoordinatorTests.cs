@@ -319,12 +319,23 @@ public sealed class CapabilityLeaseCoordinatorTests
             "b0-deterministic-test");
     }
 
-    private static CapabilityLeaseGrant CreateGrant(SensorLease lease) =>
-        new(
+    private static CapabilityLeaseGrant CreateGrant(SensorLease lease)
+    {
+        var grant = new CapabilityLeaseGrant(
             CapabilityProtocol.CurrentVersion,
             Guid.NewGuid(),
             lease.GrantedAt,
             lease);
+        return lease.Capability == CapabilityKind.SystemAudio
+            ? grant with
+            {
+                SystemAudioScope = new SystemAudioCaptureScope(
+                    SystemAudioCaptureMode.DeviceLoopback,
+                    TargetProcessId: null,
+                    AllowDeviceLoopbackFallback: false)
+            }
+            : grant;
+    }
 
     private static CapabilityLeaseRenewal CreateRenewal(
         SensorLease lease,

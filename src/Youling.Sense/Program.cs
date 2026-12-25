@@ -1,4 +1,7 @@
+using Youling.Contracts.Capabilities;
+using Youling.Infrastructure.Windows.Audio;
 using Youling.Sense.Capabilities;
+using Youling.Sense.Audio;
 using Youling.Sense.Capture;
 using Youling.Sense.Ipc;
 using Youling.Infrastructure.Windows.Platform;
@@ -7,16 +10,87 @@ Console.WriteLine("Youling.Sense architecture host");
 Console.WriteLine(WindowsPlatformProbe.Describe());
 Console.WriteLine("Capture adapters start disabled and require capability leases.");
 
+using var audioPipeline = new WebRtcAudioProcessingPipeline();
+var audioSessionFactory = new WindowsAudioCaptureSessionFactory();
+ICaptureAdapter[] captureAdapters =
+[
+    new WindowsMicrophoneCaptureAdapter(audioSessionFactory, audioPipeline),
+    new WindowsSystemAudioCaptureAdapter(audioSessionFactory, audioPipeline)
+];
 await using var coordinator = new CapabilityLeaseCoordinator(
-    Array.Empty<ICaptureAdapter>(),
+    captureAdapters,
     new SystemSenseClock());
 await coordinator.InitializeAsync();
+
+if (args is ["--aec-self-test"])
+{
+    var result = AecReplayDiagnostics.RunSelfTest(audioPipeline);
+    Console.WriteLine(
+        $"AEC self-test: frames={result.FramesProcessed}; "
+        + $"attenuation={result.AttenuationDb:F1} dB; native errors={result.NativeErrors}.");
+    return result.NativeErrors == 0 && result.AttenuationDb >= 6d ? 0 : 6;
+}
+
+if (args is ["--audio-capture-smoke"])
+{
+    var result = await AudioLeaseSmokeRunner.RunAsync(coordinator, audioPipeline);
+    Console.WriteLine(
+        $"Audio capture smoke: near frames={result.Processing.MicrophoneFramesProcessed}; "
+        + $"reference frames={result.Processing.ReferenceFramesProcessed}; "
+        + $"native errors={result.Processing.NativeErrors}; "
+        + $"leases revoked={result.LeasesRevoked}; remaining={result.RemainingActiveLeases}.");
+    return result.Processing.NativeErrors == 0
+        && result.RemainingActiveLeases == 0
+        && result.LeasesRevoked == 2
+        && result.Processing.MicrophoneFramesProcessed > 0
+        && result.Processing.ReferenceFramesProcessed > 0
+            ? 0
+            : 6;
+}
+
+if (args is ["--audio-process-loopback-smoke"])
+{
+    var result = await AudioLeaseSmokeRunner.RunAsync(
+        coordinator,
+        audioPipeline,
+        systemAudioScope: new SystemAudioCaptureScope(
+            SystemAudioCaptureMode.TargetProcessTree,
+            TargetProcessId: (uint)Environment.ProcessId,
+            AllowDeviceLoopbackFallback: false));
+    Console.WriteLine(
+        $"Target-process loopback smoke: near frames={result.Processing.MicrophoneFramesProcessed}; "
+        + $"reference frames={result.Processing.ReferenceFramesProcessed}; "
+        + $"native errors={result.Processing.NativeErrors}; "
+        + $"leases revoked={result.LeasesRevoked}; remaining={result.RemainingActiveLeases}.");
+    return result.Processing.NativeErrors == 0
+        && result.RemainingActiveLeases == 0
+        && result.LeasesRevoked == 2
+        && result.Processing.ReferenceFramesProcessed > 0
+            ? 0
+            : 6;
+}
+
+if (args is ["--audio-device-check"])
+{
+    var endpoints = new WindowsAudioDeviceCatalog().GetActiveEndpoints();
+    foreach (var endpoint in endpoints.OrderBy(endpoint => endpoint.Direction))
+    {
+        var defaultMarker = endpoint.IsDefaultCapture || endpoint.IsDefaultRender
+            ? " [default]"
+            : string.Empty;
+        Console.WriteLine(
+            $"{endpoint.Direction}: {endpoint.FriendlyName}{defaultMarker}");
+    }
+
+    Console.WriteLine($"Active audio endpoints: {endpoints.Count}; no capture handle was opened.");
+    return 0;
+}
 
 if (args is ["--architecture-check"])
 {
     _ = new CapabilityLocalIpcServer(coordinator, new SystemSenseClock());
     Console.WriteLine("Current-user local IPC, lease handling, and expiry supervision are configured.");
-    return;
+    return 0;
 }
 
 var pipeServer = new CapabilityLocalIpcServer(coordinator, new SystemSenseClock());
@@ -39,4 +113,6 @@ catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
 {
     // 正常退出；不得在日志里输出管道名、用户 SID 或采集内容。
 }
+
+return 0;
 

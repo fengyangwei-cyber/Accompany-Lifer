@@ -40,7 +40,24 @@ public sealed record CapabilityLeaseGrant(
     Guid MessageId,
     DateTimeOffset SentAt,
     SensorLease Lease)
-    : CapabilityProtocolMessage(ProtocolVersion, MessageId, SentAt);
+    : CapabilityProtocolMessage(ProtocolVersion, MessageId, SentAt)
+{
+    /// <summary>
+    /// 仅 SystemAudio 租约使用。目标进程回退到整机回环必须是结构化且显式授权的选择。
+    /// </summary>
+    public SystemAudioCaptureScope? SystemAudioScope { get; init; }
+}
+
+public enum SystemAudioCaptureMode
+{
+    TargetProcessTree,
+    DeviceLoopback
+}
+
+public sealed record SystemAudioCaptureScope(
+    SystemAudioCaptureMode Mode,
+    uint? TargetProcessId,
+    bool AllowDeviceLoopbackFallback);
 
 public sealed record CapabilityLeaseRenewal(
     int ProtocolVersion,

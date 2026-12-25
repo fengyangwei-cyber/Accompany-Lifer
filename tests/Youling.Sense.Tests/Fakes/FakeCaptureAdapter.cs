@@ -29,7 +29,9 @@ internal sealed class FakeCaptureAdapter(CapabilityKind capability) : ICaptureAd
     public bool BlockStartUntilCancelled { get; set; }
     public event EventHandler<CaptureProbeObservedEventArgs>? ProbeObserved;
 
-    public async ValueTask StartAsync(CancellationToken cancellationToken)
+    public async ValueTask StartAsync(
+        CaptureActivation activation,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         EventHandler<CaptureProbeObservedEventArgs>? handler;
