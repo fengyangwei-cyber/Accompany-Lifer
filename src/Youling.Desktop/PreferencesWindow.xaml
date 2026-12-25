@@ -18,8 +18,8 @@
        </ComboBox>
       </StackPanel>
      </Grid>
-     <CheckBox x:Name="Model" Content="使用本机 AI 对话" Margin="0,16,0,4"/>
-     <TextBlock Text="模型参考最近三轮对话。清空或退出后不再使用。" FontSize="12" Foreground="#60776F"/>
+     <CheckBox x:Name="Model" Content="启用 DeepSeek 对话" Margin="0,16,0,4"/>
+     <TextBlock Text="模型参考最近三轮对话。关闭后仅保留基础动作和控制。" FontSize="12" Foreground="#60776F"/>
      <DockPanel Margin="0,14,0,0">
       <TextBlock Text="主动陪伴" VerticalAlignment="Center" Width="104"/>
       <ComboBox x:Name="Interval" Padding="7">

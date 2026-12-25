@@ -91,6 +91,7 @@ public partial class PetWindow : Window
         NoteText.Text = note;
         Note.Visibility = note == null ? Visibility.Collapsed : Visibility.Visible;
     }
+    internal void SetSpirit(SpiritAsset? asset) => _renderer.SetSpirit(asset);
     internal void SetCoat(int coat) => _renderer.Coat = coat;
     private bool _frozen;
     internal void SetSpeaking(bool value)

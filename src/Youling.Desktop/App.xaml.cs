@@ -8,6 +8,13 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        if (e.Args.Contains("--setup-cloud"))
+        {
+            MainWindow = new CloudWindow();
+            MainWindow.Show();
+            return;
+        }
+
         var petProbe = e.Args.Contains("--pet-probe", StringComparer.OrdinalIgnoreCase);
         var reducedMotion = e.Args.Contains("--reduced-motion", StringComparer.OrdinalIgnoreCase);
         var targetFps = ParseTargetFps(e.Args);

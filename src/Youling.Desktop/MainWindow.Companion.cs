@@ -35,6 +35,8 @@ public partial class MainWindow
 
     private void InitializeCompanion()
     {
+        _cloud = Youling.Gateway.Protocol.CloudPreferences.Load();
+        LoadSpirit();
         _portrait!.Coat = _preferences.Coat;
         PetName.Text = _preferences.Name;
         _frames.Tick += (_, _) =>
@@ -49,7 +51,7 @@ public partial class MainWindow
     private void UpdateHint()
     {
         Feedback.Text = _globalHotKey?.VoiceRegistered == true
-            ? "按住 Ctrl + Alt + V 说话，松开转写   ·   Esc 停止"
+            ? "按住 Ctrl + Alt + V 听写   ·   Esc 停止对话与采集"
             : "回车发送   ·   Esc 停止   ·   对话不写入日记";
     }
 
@@ -64,8 +66,12 @@ public partial class MainWindow
         Message.IsReadOnly = _dictating;
         ReadButton.IsEnabled = !_paused && !_dictating && !active;
         ReadButton.Content = _prompt == null ? "朗读" : "停止朗读";
+        Thinking.Visibility = CloudReady ? Visibility.Visible : Visibility.Collapsed;
+        LookButton.IsEnabled = CloudReady && !_paused && VoiceAvailable && !active;
+        SceneButton.IsEnabled = VoiceAvailable && !_paused && !_quiet;
+        LiveButton.IsEnabled = WakeButton.IsEnabled = MicButton.IsEnabled && !_quiet && !_safety;
         ChatStatus.Text = _dictating ? "本机听写" : active ? "正在思考…" :
-            _safety ? "本地支持" : _dialogue != null && _preferences.UseModel ? "本机 AI · 不保存" : "简短回应 · 不保存";
+            _safety ? "本地支持" : CloudReady ? "DeepSeek 云端" : "云端未连接";
         FocusButton.IsEnabled = !_paused;
         UpdateFocus();
     }
@@ -112,6 +118,8 @@ public partial class MainWindow
     {
         if (e.Key == System.Windows.Input.Key.Escape)
         {
+            StopLive();
+            StopScene();
             Interrupt();
             e.Handled = true;
         }
@@ -145,6 +153,8 @@ public partial class MainWindow
 
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
+        StopLive();
+        StopScene();
         Interrupt();
         _turnId++;
         _dialogue?.Clear();
@@ -157,6 +167,13 @@ public partial class MainWindow
     }
 
     private async void Respond(string message)
+    {
+        StopLive();
+        _preview?.Cancel();
+        await RespondAsync(message);
+    }
+
+    private async Task RespondAsync(string message, bool live = false)
     {
         if (_dictating) return;
         var local = LocalReply.Respond(message);
@@ -173,11 +190,14 @@ public partial class MainWindow
         UpdateControlStatus();
         if (safety)
         {
+            StopLive();
+            StopScene();
             ShowReply(local.Title, local.Body);
             return;
         }
         if (action != SpokenAction.None)
         {
+            StopLive();
             await ApplyCommandAsync(action, current);
             return;
         }
@@ -188,16 +208,27 @@ public partial class MainWindow
         }
 
         var isPat = message is "摸摸" or "摸摸耳朵";
-        if (_dialogue != null && _preferences.UseModel && !isPat)
+        if (_dialogue != null && CloudReady && !isPat)
         {
-            using var operation = new CancellationTokenSource(TimeSpan.FromSeconds(35));
+            using var operation = new CancellationTokenSource(TimeSpan.FromSeconds(80));
+            using var liveStop = live && _live != null ? _live.Token.Register(operation.Cancel) : default;
             _operation = operation;
             UpdateActions();
             Pose(PetExpression.Curious, PetMotionCue.Observe);
+            _streamLength = 0;
             ShowReply(_preferences.Name, "让我想想…", false);
             try
             {
-                var answer = await _dialogue.AskAsync(message, operation.Token, _preferences.Name);
+                var notes = await ContextAsync(message, operation.Token);
+                var answer = await _dialogue.AskAsync(message, operation.Token, _preferences.Name,
+                    !live && CloudReady && Thinking.IsChecked == true, notes: notes, progress: partial =>
+                    {
+                        if (!_closed && operation == _operation && partial.Length - _streamLength >= 8)
+                        {
+                            _streamLength = partial.Length;
+                            ShowReply(_preferences.Name + " · 正在回复", partial, false);
+                        }
+                    });
                 if (operation != _operation || _closed) return;
                 local = local with { Title = _preferences.Name, Body = answer };
             }
@@ -205,8 +236,8 @@ public partial class MainWindow
                 or JsonException or HttpRequestException or ArgumentException)
             {
                 if (operation != _operation || _closed) return;
-                Feedback.Text = "本机 AI 暂时没有回应，已切换到简短回应。";
-                local = local with { Title = "离线回应" };
+                Feedback.Text = "请检查密钥、网络或调用上限。";
+                local = new("没有连接到 DeepSeek", "这次没有收到完整回答，请稍后重试。", PetExpression.Caring, PetMotionCue.Breathe);
             }
             finally
             {
@@ -217,10 +248,12 @@ public partial class MainWindow
                 }
             }
         }
+        if (!CloudReady && !isPat)
+            local = new("云端未启用", "打开 DeepSeek 设置即可连接对话。基础动作和本机控制仍可使用。", PetExpression.Caring, PetMotionCue.Breathe);
         if (_closed || current != _turnId) return;
         ShowReply(local.Title, local.Body);
         Pose(local.Face, local.Motion);
-        if (_preferences.ReadAloud && !Frozen && !isPat) ReadAnswer();
+        if ((live || _preferences.ReadAloud) && !Frozen && !isPat) ReadAnswer();
     }
 
     private async Task ApplyCommandAsync(SpokenAction action, int current)
@@ -255,6 +288,7 @@ public partial class MainWindow
                 response = _paused ? "先结束暂停，再开始专注。" : "开始 25 分钟专注陪伴。";
                 break;
             case SpokenAction.StopScreen:
+                StopScene();
                 response = await SenseStatusClient.StopAsync(Contracts.Capabilities.CapabilityKind.ScreenUnderstanding)
                     ? "已确认屏幕采集关闭。" : "无法确认屏幕状态，请检查感知服务。";
                 await RefreshPrivacyAsync();
@@ -291,6 +325,7 @@ public partial class MainWindow
 
     private void BeginFocus()
     {
+        StopLive();
         Interrupt();
         _schedule.Focus(TimeSpan.FromMinutes(25));
         UpdateControlStatus();
@@ -314,10 +349,12 @@ public partial class MainWindow
                 _dismissAt = 0;
                 UpdateControlStatus();
             }
-            var busy = _safety || _operation != null || _prompt != null || !IsEnabled ||
+            UpdateLiveStatus();
+            PollScene();
+            var busy = _safety || _live != null || _sceneBusy || _preview != null || _operation != null || _prompt != null || !IsEnabled ||
                 Message.Text.Length > 0 || Environment.TickCount64 - _lastAction < 10000;
             var focused = _schedule.FocusRemaining != null;
-            var moment = await _schedule.TickAsync(_controls.State, busy, _preferences.Interval);
+            var moment = await _schedule.TickAsync(_controls.State, busy, _preferences.Interval, _scene);
             if (_closed) return;
             if (focused && _schedule.FocusRemaining == null) UpdateControlStatus();
             if (moment == null || Frozen || busy) return;
@@ -336,6 +373,8 @@ public partial class MainWindow
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
         Interrupt();
+        StopLive();
+        StopScene();
         var editor = new PreferencesWindow(_preferences, ListVoices()) { Owner = this };
         if (editor.ShowDialog() != true) return;
         if (_preferences.UseModel != editor.Preferences.UseModel || _preferences.Name != editor.Preferences.Name)
@@ -360,6 +399,8 @@ public partial class MainWindow
     private void ShutdownCompanion()
     {
         Interrupt();
+        StopLive();
+        StopScene();
         _frames.Stop();
         _dialogue?.Dispose();
         _speaker?.Dispose();

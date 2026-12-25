@@ -5,9 +5,9 @@ if (Test-Path "$privateSdk\dotnet.exe") {
     $env:DOTNET_ROOT = $privateSdk
     $env:Path = "$privateSdk;$env:Path"
 }
-$desktop = "$PSScriptRoot\src\Youling.Desktop\bin\Release\net10.0-windows\Youling.Desktop.exe"
+$desktop = "$PSScriptRoot\src\Youling.Desktop\bin\Release\net10.0-windows10.0.19041.0\Youling.Desktop.exe"
 if ($Verify) {
-    $desktop = "$PSScriptRoot\tests\Youling.Desktop.Smoke\bin\Release\net10.0-windows\Youling.Desktop.Smoke.exe"
+    $desktop = "$PSScriptRoot\tests\Youling.Desktop.Smoke\bin\Release\net10.0-windows10.0.19041.0\Youling.Desktop.Smoke.exe"
 }
 $gateway = "$PSScriptRoot\src\Youling.Gateway\bin\Release\net10.0\Youling.Gateway.exe"
 if (!$Models) { $Models = Join-Path (Split-Path $PSScriptRoot -Parent) 'YoulingModels' }
@@ -44,7 +44,7 @@ function Start-YoulingProcess([string]$Path, [string]$Arguments, [hashtable]$Set
     $start.CreateNoWindow = !$Visible
     if (!$Visible) { $start.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden }
     $start.Arguments = $Arguments
-    foreach ($key in @('YOULING_DEVICE_SECRET', 'YOULING_LOCAL_GATEWAY', 'YOULING_VOICE_SESSION', 'LLAMA_API_KEY')) {
+    foreach ($key in @('YOULING_DEVICE_SECRET', 'YOULING_LOCAL_GATEWAY', 'YOULING_VOICE_SESSION', 'DEEPSEEK_API_KEY')) {
         $start.EnvironmentVariables.Remove($key)
     }
     foreach ($pair in $Settings.GetEnumerator()) { $start.EnvironmentVariables[$pair.Key] = $pair.Value }
@@ -52,7 +52,7 @@ function Start-YoulingProcess([string]$Path, [string]$Arguments, [hashtable]$Set
 }
 
 $children = [System.Collections.Generic.Stack[System.Diagnostics.Process]]::new()
-$desktopSettings = @{}
+$desktopSettings = @{ YOULING_MODELS = $Models }
 try {
     if (!$LocalOnly -and !(Get-Process -Name Youling.Sense -ErrorAction SilentlyContinue)) {
         $session = [guid]::NewGuid().ToString('N')
@@ -62,30 +62,28 @@ try {
         $children.Push((Start-YoulingProcess $guard "--supervise-pid $($worker.Id)" @{}))
     }
 
-    $model = Join-Path $Models 'qwen.gguf'
-    $server = Join-Path $Models 'llama\llama-server.exe'
-    if (!$NoModel -and (Test-Path -LiteralPath $server) -and (Test-Path -LiteralPath $model)) {
-        $modelPort = Get-LoopbackPort
-        do { $gatewayPort = Get-LoopbackPort } while ($gatewayPort -eq $modelPort)
-        $modelKey = New-SessionKey
+    if (!$NoModel -and !$LocalOnly) {
+        $gatewayPort = Get-LoopbackPort
         $deviceKey = New-SessionKey
         $url = "http://127.0.0.1:$gatewayPort"
-        $arguments = "-m `"$model`" --host 127.0.0.1 --port $modelPort -c 8192 -t 4 -np 1 --no-webui --no-slots --log-disable"
-        $children.Push((Start-YoulingProcess $server $arguments @{LLAMA_API_KEY=$modelKey}))
         $settings = @{
             ASPNETCORE_URLS=$url
-            LocalDialogue__Endpoint="http://127.0.0.1:$modelPort"
-            LocalDialogue__Key=$modelKey
+            Gateway__Runtime__MaximumAttempts='1'
+            Gateway__Runtime__RequestTimeoutMilliseconds='75000'
             Gateway__Security__TokenSigningKey=(New-SessionKey)
             Gateway__Security__Devices__desktop__Secret=$deviceKey
             Gateway__Security__Devices__desktop__Scopes__0='tasks.execute'
-            Gateway__Runtime__Routes__0__Route='companion'
-            Gateway__Runtime__Routes__0__AdapterId='local-chat'
-            Gateway__Runtime__Routes__0__ModelId='qwen2.5'
-            Gateway__Runtime__Routes__0__ModelVersion='0.5b-q4'
-            Gateway__Runtime__Routes__0__PromptId='companion'
-            Gateway__Runtime__Routes__0__PromptVersion='1'
-            Gateway__Runtime__Routes__0__Tasks__0='Dialogue'
+        }
+        $routes = @('companion', 'reason', 'vision')
+        for ($i=0; $i -lt 3; $i++) {
+            $prefix = "Gateway__Runtime__Routes__" + $i + "__"
+            $settings[$prefix+'Route'] = $routes[$i]
+            $settings[$prefix+'AdapterId'] = 'deepseek'
+            $settings[$prefix+'ModelId'] = 'deepseek-flash'
+            $settings[$prefix+'ModelVersion'] = 'v4.1'
+            $settings[$prefix+'PromptId'] = 'companion'
+            $settings[$prefix+'PromptVersion'] = '2'
+            $settings[$prefix+'Tasks__0'] = if ($i -eq 2) { 'Multimodal' } else { 'Dialogue' }
         }
         $children.Push((Start-YoulingProcess $gateway '' $settings))
         $desktopSettings.YOULING_LOCAL_GATEWAY=$url
@@ -93,11 +91,12 @@ try {
     }
 
     if ($Verify -and (!$desktopSettings.YOULING_LOCAL_GATEWAY -or !$desktopSettings.YOULING_VOICE_SESSION)) {
-        throw 'Verification needs an installed model and a fresh Sense instance. Close the running app first.'
+        throw 'Verification needs the cloud gateway and a fresh Sense instance. Close the running app first.'
     }
     $arguments = ''
     if ($AutoCloseSeconds -gt 0) { $arguments = "--auto-close-seconds $AutoCloseSeconds" }
     if ($Verify) {
+        $desktopSettings.YOULING_VERIFY='1'
         $process = [System.Diagnostics.ProcessStartInfo]::new()
         $process.FileName = $desktop
         $process.UseShellExecute = $false

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>Youling.Desktop</RootNamespace>
@@ -29,5 +29,6 @@
   <ItemGroup>
     <PackageReference Include="System.Speech" Version="10.0.0" />
   </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Youling.Desktop.Smoke" /></ItemGroup>
 </Project>
 

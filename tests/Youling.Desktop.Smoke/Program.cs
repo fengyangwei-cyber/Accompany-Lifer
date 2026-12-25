@@ -11,6 +11,7 @@ internal static class Program
     private static int Main()
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
+        if (Environment.GetCommandLineArgs() is [_, "--features", var photo]) return FeatureChecks.Run(photo);
         var app = new App();
         app.InitializeComponent();
         var exitCode = 1;
@@ -44,7 +45,7 @@ internal static class Program
                 await SendAsync("你好，我叫小禾，今天完成了第一幅水彩画。");
                 await SendAsync("我刚才说我叫什么名字？");
                 var recall = Get<TextBlock>("ReplyBody").Text;
-                if (recall != "你叫小禾。")
+                if (!recall.Contains("小禾"))
                     throw new InvalidOperationException("Model confused the speaker identity.");
                 await SendAsync("我刚才完成了什么？");
                 if (!Get<TextBlock>("ReplyBody").Text.Contains("水彩"))

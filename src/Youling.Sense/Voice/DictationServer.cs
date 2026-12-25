@@ -37,7 +37,17 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
     private async Task RunOnceAsync(Stream pipe, CancellationToken token)
     {
         var command = new byte[1];
-        if (await pipe.ReadAsync(command, token) != 1 || command[0] != 1) return;
+        if (await pipe.ReadAsync(command, token) != 1 || command[0] is not (1 or 3)) return;
+        string? keyword = null;
+        if (command[0] == 3)
+        {
+            await pipe.ReadExactlyAsync(command, token);
+            if (command[0] is < 2 or > 60) return;
+            byte[] word = new byte[command[0]];
+            await pipe.ReadExactlyAsync(word, token);
+            keyword = Encoding.UTF8.GetString(word);
+            if (keyword.Length is < 2 or > 16 || !keyword.All(char.IsLetterOrDigit)) return;
+        }
         var buffer = new byte[48000 * 2 * 10];
         var length = 0;
         var accepting = true;
@@ -113,7 +123,8 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
             }
 
             if (leases.IsEmergencyStopped) return;
-            var text = length < 9600 ? "" : (recognize ?? Recognize)(buffer.AsMemory(0, length));
+            var audio = buffer.AsMemory(0, length);
+            var text = length < 9600 ? "" : keyword != null ? RecognizeKeyword(audio, keyword) : (recognize ?? Recognize)(audio);
             text = text.Replace('\r', ' ').Replace('\n', ' ').Trim();
             if (text.Length > 500 || leases.IsEmergencyStopped) return;
             await pipe.WriteAsync(Encoding.UTF8.GetBytes("ok " + text + "\n"), token);
@@ -121,12 +132,21 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
         finally { Array.Clear(buffer); }
     }
 
-    public static string Recognize(ReadOnlyMemory<byte> pcm)
+    public static string Recognize(ReadOnlyMemory<byte> pcm) => Transcribe(pcm, null);
+    public static string RecognizeKeyword(ReadOnlyMemory<byte> pcm, string keyword) => Transcribe(pcm, keyword);
+
+    private static string Transcribe(ReadOnlyMemory<byte> pcm, string? keyword)
     {
         var info = SpeechRecognitionEngine.InstalledRecognizers()
             .FirstOrDefault(x => x.Culture.Name == "zh-CN") ?? throw new InvalidOperationException();
         using var engine = new SpeechRecognitionEngine(info);
-        engine.LoadGrammar(new DictationGrammar());
+        if (keyword == null) engine.LoadGrammar(new DictationGrammar());
+        else
+        {
+            var grammar = new GrammarBuilder { Culture = info.Culture };
+            grammar.Append(keyword);
+            engine.LoadGrammar(new Grammar(grammar));
+        }
         var bytes = pcm.ToArray();
         try
         {
@@ -134,6 +154,8 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
             engine.SetInputToAudioStream(source, new SpeechAudioFormatInfo(48000,
                 AudioBitsPerSample.Sixteen, AudioChannel.Mono));
             var result = engine.Recognize(TimeSpan.FromSeconds(10));
+            if (keyword != null)
+                return result is { Confidence: >= .60f } && result.Text.Replace(" ", "") == keyword ? keyword : "";
             return result is { Confidence: >= 0.25f } ? result.Text : "";
         }
         finally { Array.Clear(bytes); }

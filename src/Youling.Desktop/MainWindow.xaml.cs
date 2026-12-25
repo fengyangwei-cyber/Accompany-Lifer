@@ -36,7 +36,7 @@ public partial class MainWindow : Window
             var snapshots = await Infrastructure.Windows.Ipc.SenseStatusClient.QueryAsync();
             if (snapshots is not { Count: > 0 })
             {
-                Privacy.Text = "本机模式    ·    感知服务未连接，无法确认采集状态";
+                Privacy.Text = "感知服务未连接，无法确认采集状态";
                 return;
             }
 
@@ -90,6 +90,7 @@ public partial class MainWindow : Window
             PetButton.IsEnabled = !_paused;
         };
         _petProbe.SetCoat(_preferences.Coat);
+        _petProbe.SetSpirit(_spirit);
         _petProbe.TalkRequested += () => StartDictation(false);
         _petProbe.Show();
         PetButton.Content = "收起伙伴";
@@ -103,7 +104,7 @@ public partial class MainWindow : Window
 
     private void Speak_Click(object sender, RoutedEventArgs e)
     {
-        if (_operation != null) { Interrupt(); return; }
+        if (_operation != null) { StopLive(); Interrupt(); return; }
         Submit();
     }
 
@@ -151,7 +152,10 @@ public partial class MainWindow : Window
     private void OpenMemoryJournal_Click(object sender, RoutedEventArgs e)
     {
         Interrupt();
+        StopLive();
+        StopScene();
         new MemoryJournalWindow { Owner = this }.ShowDialog();
+        if (_cloud.AllowMemory) _dialogue?.Clear();
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -246,7 +250,7 @@ public partial class MainWindow : Window
         _petProbe?.ShowNote(null);
         _paused = _controls.State.IsPausedAt(DateTimeOffset.UtcNow);
         _quiet = IsQuiet();
-        if (_paused || _quiet) Interrupt();
+        if (_paused || _quiet) { StopLive(); StopScene(); Interrupt(); }
         if (_paused) _schedule.Focus(null);
         Later.Visibility = Visibility.Collapsed;
         UpdateActions();

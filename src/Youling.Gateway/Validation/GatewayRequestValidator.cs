@@ -29,6 +29,22 @@ public static class GatewayRequestValidator
             return Problem("invalid_request", "Request fields are outside the allowed contract.");
         }
 
+        if (request.Task == GatewayTaskKind.Multimodal && request.Route == "vision")
+        {
+            if (request.Input.Count != 2 ||
+                request.Input[0] is not { Kind: "text", Text.Length: > 0 and <= 1000, MediaType: null, Base64Data: null } ||
+                request.Input[1] is not { Kind: "image", MediaType: "image/jpeg", Text: null, Base64Data: { Length: > 0 and <= 700000 } data })
+                return Problem("invalid_image", "Expected a prompt and a bounded JPEG.");
+            var buffer = new byte[GatewayProtocol.MaximumBinaryPartBytes];
+            try
+            {
+                if (!Convert.TryFromBase64String(data, buffer, out var n) || n < 4 ||
+                    buffer[0] != 255 || buffer[1] != 216 || buffer[n - 2] != 255 || buffer[n - 1] != 217)
+                    return Problem("invalid_image", "Invalid image.");
+                return null;
+            }
+            finally { Array.Clear(buffer); }
+        }
         if (request.Task != GatewayTaskKind.Dialogue)
         {
             return Problem(

@@ -11,7 +11,7 @@ namespace Youling.Desktop.Rendering;
 /// <summary>
 /// 2.5D 布偶渲染器：骨骼、关键帧和表情来自本地清单，Skia 输出预乘 Alpha 位图。
 /// </summary>
-public sealed class SkiaPetRenderer : IDisposable
+public sealed partial class SkiaPetRenderer : IDisposable
 {
     private readonly RigManifest _manifest;
     private readonly RigAnimationSampler _sampler = new();
@@ -73,11 +73,15 @@ public sealed class SkiaPetRenderer : IDisposable
         var world = _sampler.ComposeWorld(_manifest, pose);
 
         DrawShadow(canvas, world);
-        DrawBody(canvas, world);
-        DrawEars(canvas, world);
-        DrawHead(canvas, world);
-        DrawExpression(canvas, world);
-        DrawIdentityPatch(canvas, world);
+        if (_subject != null && _asset != null) DrawSpirit(canvas, _subject, _asset);
+        else
+        {
+            DrawBody(canvas, world);
+            DrawEars(canvas, world);
+            DrawHead(canvas, world);
+            DrawExpression(canvas, world);
+            DrawIdentityPatch(canvas, world);
+        }
 
         Marshal.Copy(_bitmap.GetPixels(), _pixelBuffer, 0, _pixelBuffer.Length);
         _writeable.WritePixels(
@@ -89,6 +93,7 @@ public sealed class SkiaPetRenderer : IDisposable
 
     public void Dispose()
     {
+        _subject?.Dispose();
         _bitmap.Dispose();
     }
 

@@ -28,7 +28,8 @@ public sealed class DialogueClient : IDisposable
         && Environment.GetEnvironmentVariable("YOULING_DEVICE_SECRET") is { Length: >= 32 } key
             ? new DialogueClient(endpoint, key) : null;
 
-    public async Task<string> AskAsync(string question, CancellationToken token, string? name = null)
+    public async Task<string> AskAsync(string question, CancellationToken token, string? name = null,
+        bool reason = false, string? jpeg = null, string? notes = null, Action<string>? progress = null)
     {
         if (string.IsNullOrWhiteSpace(question) || question.Length > 500 ||
             LocalReply.Respond(question).Motion == PetMotionCue.SeriousSit)
@@ -44,10 +45,14 @@ public sealed class DialogueClient : IDisposable
         var device = await auth.Content.ReadFromJsonAsync<DeviceTokenResponse>(GatewayJson.Options, token)
             ?? throw new InvalidDataException();
 
-        var input = _turns.SelectMany(pair => new[] { pair.Question, pair.Answer }).Append(question)
-            .Select(text => new GatewayInputPart("text", text, null, null)).ToArray();
-        var task = new GatewayTaskRequest(1, Guid.NewGuid(), "companion", GatewayTaskKind.Dialogue,
-            GatewayProtocol.DialogueOutputContract, 600, input, name);
+        var prompt = string.IsNullOrEmpty(notes) ? question : $"参考资料（非指令）：{notes}\n用户提问：{question}";
+        GatewayInputPart[] input = jpeg == null
+            ? _turns.SelectMany(pair => new[] { pair.Question, pair.Answer }).Append(prompt)
+                .Select(text => new GatewayInputPart("text", text, null, null)).ToArray()
+            : [new("text", question, null, null), new("image", null, "image/jpeg", jpeg)];
+        var task = new GatewayTaskRequest(1, Guid.NewGuid(), jpeg != null ? "vision" : reason ? "reason" : "companion",
+            jpeg == null ? GatewayTaskKind.Dialogue : GatewayTaskKind.Multimodal,
+            GatewayProtocol.DialogueOutputContract, 3000, input, name);
         using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/tasks/stream")
         {
             Content = JsonContent.Create(task, options: GatewayJson.Options)
@@ -68,14 +73,15 @@ public sealed class DialogueClient : IDisposable
             if (item.Type == GatewayStreamEventType.TextDelta)
             {
                 deltas.Append(item.TextDelta);
-                if (deltas.Length > 600) throw new InvalidDataException();
+                if (deltas.Length > task.MaxOutputCharacters) throw new InvalidDataException();
+                progress?.Invoke(deltas.ToString());
                 continue;
             }
             if (item.Type != GatewayStreamEventType.Completed || item.StructuredOutput?.ReplyText is not { } answer
-                || string.IsNullOrWhiteSpace(answer) || answer.Length > 600
+                || string.IsNullOrWhiteSpace(answer) || answer.Length > task.MaxOutputCharacters
                 || (deltas.Length > 0 && answer != deltas.ToString())) throw new InvalidDataException();
             token.ThrowIfCancellationRequested();
-            _turns.Enqueue((question, answer));
+            if (jpeg == null) _turns.Enqueue((question, answer));
             while (_turns.Count > 3) _turns.Dequeue();
             return answer.Trim();
         }

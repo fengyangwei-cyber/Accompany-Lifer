@@ -10,14 +10,21 @@ public static class DictationClient
     public static string? Pipe => Guid.TryParseExact(Environment.GetEnvironmentVariable("YOULING_VOICE_SESSION"),
         "N", out var id) ? CapabilityPipeNames.CreateCurrentUserCapabilityPipe("voice-" + id.ToString("N")) : null;
 
-    public static async Task<string> ListenAsync(string name, Task finish, Action listening, CancellationToken token)
+    public static async Task<string> ListenAsync(string name, Task finish, Action listening, CancellationToken token, string? wakeWord = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(22));
         await using var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut,
             PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
         await pipe.ConnectAsync(1000, deadline.Token);
-        await pipe.WriteAsync(new byte[] { 1 }, deadline.Token);
+        if (wakeWord == null) await pipe.WriteAsync(new byte[] { 1 }, deadline.Token);
+        else
+        {
+            var keyword = Encoding.UTF8.GetBytes(wakeWord);
+            if (keyword.Length is < 2 or > 60) throw new ArgumentException("Invalid wake word.");
+            await pipe.WriteAsync(new byte[] { 3, (byte)keyword.Length }, deadline.Token);
+            await pipe.WriteAsync(keyword, deadline.Token);
+        }
         using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
         if (await reader.ReadLineAsync(deadline.Token) != "ready") throw new IOException();
         listening();

@@ -83,7 +83,15 @@ if (args is ["--dictation-self-test"])
     var result = DictationServer.Recognize(buffer.ToArray());
     var matched = result.TrimEnd('。', '.', '！') == phrase;
     Console.WriteLine($"Offline Chinese synthesis / recognition round trip: {matched}.");
-    return matched ? 0 : 7;
+    const string wake = "你好小绒";
+    using var sample = new MemoryStream();
+    synth.SetOutputToAudioStream(sample, new System.Speech.AudioFormat.SpeechAudioFormatInfo(
+        48000, System.Speech.AudioFormat.AudioBitsPerSample.Sixteen, System.Speech.AudioFormat.AudioChannel.Mono));
+    synth.Speak(wake);
+    var hit = DictationServer.RecognizeKeyword(sample.ToArray(), wake) == wake;
+    var rejected = DictationServer.RecognizeKeyword(buffer.ToArray(), wake) == "";
+    Console.WriteLine($"Keyword matched: {hit}, unrelated sentence ignored: {rejected}.");
+    return matched && hit && rejected ? 0 : 7;
 }
 
 if (args is ["--aec-self-test"])
@@ -296,6 +304,14 @@ try
     await Task.WhenAll(
         Youling.Infrastructure.Windows.Ipc.DictationClient.Pipe is { } voicePipe
             ? new DictationServer(coordinator, audioPipeline, localVoiceGate, voicePipe, runtime: voiceGateRuntime).RunAsync(shutdown.Token)
+            : Task.CompletedTask,
+        Youling.Infrastructure.Windows.Ipc.SceneClient.Pipe is { } scenePipe
+            ? new SceneServer(coordinator, windowObservationStore, sceneEvidenceEngine,
+                WindowsGraphicsCaptureGate.CreateForCurrentSystem(new WindowEvidencePolicyOptions
+                {
+                    ExcludedProcessIds = [Environment.ProcessId],
+                    ExcludedProcessNames = ["Youling.Desktop", "Youling.Guard", "Youling.Gateway"]
+                }, uiAutomationProbeClient), scenePipe).RunAsync(shutdown.Token)
             : Task.CompletedTask,
         pipeServer.RunAsync(shutdown.Token),
         leaseMonitor.RunAsync(shutdown.Token),

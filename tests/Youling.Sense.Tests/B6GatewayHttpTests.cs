@@ -132,13 +132,14 @@ public sealed class B6GatewayHttpTests
         var config = CreateConfiguration().ToDictionary(
             item => item.Key.Replace("device-1", "desktop", StringComparison.Ordinal), item => item.Value);
         config["Gateway:Runtime:Routes:0:Route"] = "companion";
-        config["Gateway:Runtime:Routes:0:AdapterId"] = "local-chat";
+        config["Gateway:Runtime:MaximumOutputUnitsPerMinutePerDevice"] = "12"; // 4 requests × 3 units
+        config["Gateway:Runtime:Routes:0:AdapterId"] = "deepseek";
         config["Gateway:Runtime:RequestTimeoutMilliseconds"] = "5000";
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration.AddInMemoryCollection(config);
         var handler = new ModelStub();
-        using var adapter = new LocalChatAdapter(new Uri("http://127.0.0.1:8000"), null, handler);
+        using var adapter = new DeepSeekAdapter(handler, () => (new CloudPreferences(true), "fake"), TemporaryUsage());
         builder.Services.AddSingleton<IModelProviderAdapter>(adapter);
         builder.Services.AddYoulingGateway(builder.Configuration);
         await using var app = builder.Build();
@@ -159,23 +160,36 @@ public sealed class B6GatewayHttpTests
         await Assert.ThrowsAsync<InvalidDataException>(() => client.AskAsync("断流", default));
     }
 
+    private static string TemporaryUsage() => Path.Combine(Path.GetTempPath(), "YoulingTests", Guid.NewGuid().ToString("N"));
+
+    [Fact]
+    public void BudgetResetsAtDayAndMonthBoundaries()
+    {
+        var budget = new CloudBudget(TemporaryUsage());
+        var policy = new CloudPreferences(true, 1, 2);
+        var start = new DateTime(2026, 1, 29);
+        budget.Record(start, policy);
+        budget.Record(start, policy, 50, 20, false);
+        Assert.Throws<ProviderPermanentException>(() => budget.Record(start, policy));
+        budget.Record(start.AddDays(1), policy);
+        Assert.Throws<ProviderPermanentException>(() => budget.Record(start.AddDays(2), policy));
+        budget.Record(start.AddDays(3), policy);
+    }
+
     [Theory]
-    [InlineData("我叫星河。", "我叫什么名字？", "你叫星河。")]
-    [InlineData("你好", "我叫什么", "这几句里还没听清你的名字。你希望我怎么称呼你？")]
-    [InlineData("我叫星河。", "你叫什么", "我叫团团，是陪在你桌边的布偶兔。")]
-    public async Task IdentityOnlyUsesCurrentUserTurns(string intro, string question, string expected)
+    [InlineData(false, "fake")]
+    [InlineData(true, "")]
+    public async Task DisabledCloudOrMissingKeyNeverSends(bool enabled, string key)
     {
         var stub = new ModelStub();
-        using var adapter = new LocalChatAdapter(new Uri("http://127.0.0.1:8000"), null, stub);
-        var inputs = new[] { intro, "我叫苹果", question }
-            .Select(x => new GatewayInputPart("text", x, null, null)).ToArray();
+        using var adapter = new DeepSeekAdapter(stub, () => (new CloudPreferences(enabled), key), TemporaryUsage());
         var invocation = new ProviderInvocation(Guid.NewGuid(), "companion", GatewayTaskKind.Dialogue,
-            GatewayProtocol.DialogueOutputContract, 600, inputs, "团团");
-        var result = new List<ProviderStreamChunk>();
-        await foreach (var item in adapter.ExecuteAsync(invocation, default)) result.Add(item);
+            GatewayProtocol.DialogueOutputContract, 600, [new GatewayInputPart("text", "你好", null, null)], "团团");
+        await Assert.ThrowsAsync<ProviderPermanentException>(async () =>
+        {
+            await foreach (var _ in adapter.ExecuteAsync(invocation, default)) { }
+        });
         Assert.Empty(stub.Messages);
-        var json = Assert.Single(result).StructuredJson;
-        Assert.Equal(expected, JsonSerializer.Deserialize<GatewayStructuredOutput>(json!, GatewayJson.Options)!.ReplyText);
     }
 
     private sealed class ModelStub : HttpMessageHandler
@@ -188,7 +202,7 @@ public sealed class B6GatewayHttpTests
             Messages.Clear();
             foreach (var part in json.RootElement.GetProperty("messages").EnumerateArray())
                 Messages.Add((part.GetProperty("role").GetString()!, part.GetProperty("content").GetString()!));
-            var content = """data: {"choices":[{"delta":{"content":"你好"}}]}""" + "\n\n";
+            var content = """data: {"choices":[{"delta":{"content":"你好"},"finish_reason":"stop"}]}""" + "\n\n";
             if (!Truncate) content += "data: [DONE]\n\n";
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(content) };
         }

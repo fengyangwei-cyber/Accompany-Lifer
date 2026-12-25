@@ -18,11 +18,5 @@ function Get-VerifiedPackage([string]$Url, [string]$FileName, [string]$ExpectedH
     Move-Item -LiteralPath $part -Destination $path
 }
 
-Get-VerifiedPackage 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf' 'qwen.gguf' '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db'
-Get-VerifiedPackage 'https://github.com/ggml-org/llama.cpp/releases/download/b13712/llama-b13712-bin-win-cpu-x64.zip' 'llama.zip' '6581956c33d377e206cb29090cbc36266412b47c2e9a20f710739e7f1ab3957a'
-$runtime = Join-Path $Models 'llama'
-if (!(Test-Path -LiteralPath $runtime)) {
-    Expand-Archive -LiteralPath (Join-Path $Models 'llama.zip') -DestinationPath $runtime
-}
-if (!(Test-Path -LiteralPath (Join-Path $runtime 'llama-server.exe'))) { throw 'Runtime installation incomplete.' }
-Write-Output "Local model ready in $Models"
+Get-VerifiedPackage 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx' 'u2netp.onnx' '309C8469258DDA742793DCE0EBEA8E6DD393174F89934733ECC8B14C76F4DDD8'
+Write-Output "Photo background removal ready in $Models"

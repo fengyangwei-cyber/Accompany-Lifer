@@ -1,0 +1,54 @@
+<Window x:Class="Youling.Desktop.HatchWindow" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="有灵 · 孵化工坊" Width="830" Height="655" MinWidth="760" MinHeight="520"
+ FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#22413C" Background="#F7F7F1" WindowStartupLocation="CenterOwner">
+ <ScrollViewer VerticalScrollBarVisibility="Auto">
+  <StackPanel Margin="24">
+   <TextBlock Text="让心爱的物品住进桌面" FontWeight="Bold" FontSize="23"/>
+   <TextBlock Text="选 1–5 张照片，挑出最像它的一张。建议使用清晰正面照，确保背景简单。" Margin="0,6,0,18" Foreground="#59726A"/>
+   <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
+    <Border CornerRadius="20" Background="#E5F0E6" Padding="18">
+     <StackPanel>
+      <Grid Height="284">
+       <Ellipse Width="262" Height="262" Fill="#FAF3DE"/>
+       <TextBlock x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Text="等一张你的照片" Foreground="#59726A"/>
+       <Image x:Name="Preview" Stretch="Uniform"/>
+      </Grid>
+      <ComboBox x:Name="Choice" Margin="0,8" Padding="6" SelectionChanged="SelectPhoto"/>
+      <UniformGrid Columns="2">
+       <Button x:Name="Pick" Margin="0,0,4,0" Click="Pick_Click" Background="White" Content="选择照片"/>
+       <Button x:Name="Analyze" Margin="4,0,0,0" Click="Analyze_Click" Content="DeepSeek 识别" Style="{StaticResource Primary}"/>
+      </UniformGrid>
+      <TextBlock x:Name="Status" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="12" Foreground="#496960"/>
+     </StackPanel>
+    </Border>
+    <Border Grid.Column="2" CornerRadius="20" Background="White" Padding="18">
+     <StackPanel>
+      <TextBlock Text="伙伴名字"/>
+      <TextBox x:Name="PetName" Padding="7" MaxLength="10" Margin="0,5,0,10"/>
+      <TextBlock Text="外观特征与故事 · 只保存在本机"/>
+      <TextBox x:Name="Story" Padding="7" Height="75" MaxLength="220" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,5,0,10"/>
+      <TextBlock Text="性格"/>
+      <ComboBox x:Name="Temper" Padding="6" SelectedIndex="0" Margin="0,5,0,10">
+       <ComboBoxItem Content="好奇 · 四处观察"/><ComboBoxItem Content="活泼 · 动作轻快"/><ComboBoxItem Content="安静 · 动作舒缓"/>
+      </ComboBox>
+      <TextBlock Text="装饰配色"/>
+      <ComboBox x:Name="StyleChoice" SelectedIndex="0" Padding="6" Margin="0,5,0,10" SelectionChanged="Adjust">
+       <ComboBoxItem Content="蜂蜜黄"/><ComboBoxItem Content="薄荷绿"/><ComboBoxItem Content="樱花粉"/>
+      </ComboBox>
+      <TextBlock Text="五官位置"/>
+      <Slider x:Name="Face" Minimum="10" Maximum="90" Value="50" Margin="0,7,0,10" ValueChanged="Adjust"/>
+      <TextBlock Text="去背景强度 · 最左侧保留原图"/>
+      <Slider x:Name="Cut" Minimum="0" Maximum="90" Value="42" Margin="0,7,0,0" ValueChanged="Adjust"/>
+     </StackPanel>
+    </Border>
+   </Grid>
+   <DockPanel Margin="0,16,0,0">
+    <Button DockPanel.Dock="Right" x:Name="Save" Content="带到桌面" Style="{StaticResource Primary}" Click="Save_Click"/>
+    <Button DockPanel.Dock="Right" Margin="0,0,8,0" Content="取消" IsCancel="True"/>
+    <Button x:Name="Reset" HorizontalAlignment="Left" Content="恢复默认布偶" Click="Reset_Click"/>
+   </DockPanel>
+  </StackPanel>
+ </ScrollViewer>
+</Window>

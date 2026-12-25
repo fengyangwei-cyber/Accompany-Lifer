@@ -47,7 +47,8 @@ public sealed class CompanionSchedule
         _eligible = _clock.UtcNow.AddHours(1);
     }
 
-    public async ValueTask<CompanionMoment?> TickAsync(PetControlState state, bool busy, int intervalMinutes)
+    public async ValueTask<CompanionMoment?> TickAsync(PetControlState state, bool busy, int intervalMinutes,
+        SceneKind scene = SceneKind.Unknown)
     {
         var now = _clock.UtcNow;
         _life.Advance(now - _last);
@@ -66,12 +67,13 @@ public sealed class CompanionSchedule
         }
         if (intervalMinutes <= 0 || now < _eligible || !state.ActiveMotionEnabled) return null;
 
-        var tick = await _runtime.TickAsync(new ActivityContext(SceneKind.Unknown, false, false, false), state);
+        var tick = await _runtime.TickAsync(new ActivityContext(scene, scene == SceneKind.WatchingVideo, false, false), state);
         _eligible = now.AddMinutes(2);
         if (tick.Expression is not { } expression || tick.Selected is null) return null;
         var kind = tick.Selected.Candidate.Kind;
         string? message = kind switch
         {
+            PetIntentKind.Encourage when scene == SceneKind.SolvingAlgorithm => "先想一个最小的例子？需要提示时再叫我。",
             PetIntentKind.SuggestRest => "陪我一起歇一小会儿吗？",
             PetIntentKind.Play => _tip++ % 2 == 0 ? "我的耳朵动了一下，要不要碰个掌？" : "我给你留了个小小的伸懒腰时间。",
             PetIntentKind.Approach => "我在旁边坐一会儿，你慢慢来。",

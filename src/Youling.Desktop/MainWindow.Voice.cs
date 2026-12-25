@@ -37,6 +37,7 @@ public partial class MainWindow
     private async void StartDictation(bool hold)
     {
         if (!_ready || _closed || _paused || _dictating || !IsEnabled) return;
+        StopLive();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         if (!_preferences.AllowDictation || DictationClient.Pipe is not { } pipe)
@@ -143,7 +144,7 @@ public partial class MainWindow
     private void Read_Click(object sender, RoutedEventArgs e)
     {
         if (_prompt != null) StopReading();
-        else ReadAnswer();
+        else if (_live == null) ReadAnswer();
     }
 
     private void ReadAnswer()

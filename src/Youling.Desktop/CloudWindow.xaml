@@ -1,0 +1,39 @@
+<Window x:Class="Youling.Desktop.CloudWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="有灵 · DeepSeek 设置" Width="510" SizeToContent="Height" MaxHeight="695"
+ WindowStartupLocation="CenterScreen" Background="#F6F6F0" Foreground="#21443D" FontFamily="Microsoft YaHei UI" FontSize="14">
+ <ScrollViewer VerticalScrollBarVisibility="Auto">
+ <StackPanel Margin="24">
+  <TextBlock Text="DeepSeek Flash" FontSize="24" FontWeight="Bold"/>
+  <TextBlock Text="对话与视觉理解   ·   按官方 API 使用量计费" Foreground="#52716A" Margin="0,5,0,16"/>
+  <Border Background="White" CornerRadius="16" Padding="18">
+   <StackPanel>
+    <CheckBox x:Name="Enable" Content="使用 DeepSeek 处理主动发送的对话" FontWeight="Bold"/>
+    <TextBlock Text="会发送伙伴名字、当前提问和最近三轮上下文。单张图片需另行预览确认。关闭后使用本机回应。" TextWrapping="Wrap" LineHeight="21" Foreground="#55746B" Margin="0,8,0,12"/>
+    <TextBlock x:Name="KeyLabel" Text="API Key"/>
+    <PasswordBox x:Name="Secret" MaxLength="256" Padding="9" Margin="0,6" AutomationProperties.Name="DeepSeek API Key"/>
+    <TextBlock Text="由 Windows 当前账户加密保存，不会写入项目。" FontSize="12" Foreground="#55746B"/>
+    <CheckBox x:Name="Voice" Margin="0,16,0,0" Content="允许发送连续对话的文字转写，原始声音留在本机"/>
+    <CheckBox x:Name="Memory" Margin="0,10,0,0" Content="允许附带相关的普通记忆（最多两条）"/>
+   </StackPanel>
+  </Border>
+  <Border Background="White" CornerRadius="16" Padding="18" Margin="0,12,0,0">
+   <StackPanel>
+    <TextBlock Text="调用次数上限" FontWeight="Bold"/>
+    <WrapPanel Margin="0,8">
+     <TextBlock Text="每天" VerticalAlignment="Center"/><TextBox x:Name="Daily" Width="86" Margin="10,0,26,0" Padding="7"/>
+     <TextBlock Text="每月" VerticalAlignment="Center"/><TextBox x:Name="Monthly" Width="92" Margin="10,0,0,0" Padding="7"/>
+    </WrapPanel>
+    <TextBlock x:Name="Usage" FontSize="12" Foreground="#55746B" TextWrapping="Wrap"/>
+   </StackPanel>
+  </Border>
+  <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="#9F482C" Margin="0,10"/>
+  <DockPanel>
+   <Button DockPanel.Dock="Right" Content="保存设置" Style="{StaticResource Primary}" Click="Save_Click"/>
+   <Button DockPanel.Dock="Right" Content="取消" Margin="0,0,8,0" Click="Cancel_Click"/>
+   <Button x:Name="Remove" HorizontalAlignment="Left" Content="移除密钥" Click="Remove_Click"/>
+  </DockPanel>
+ </StackPanel>
+ </ScrollViewer>
+</Window>

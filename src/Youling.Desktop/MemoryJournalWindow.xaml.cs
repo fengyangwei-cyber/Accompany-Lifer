@@ -11,7 +11,7 @@ namespace Youling.Desktop;
 
 public partial class MemoryJournalWindow : Window
 {
-    private static readonly Guid LocalPetId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    internal static readonly Guid LocalPetId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private readonly SqliteMemoryStore _store;
     private readonly CompanionMemoryService _memories;
     private DiaryPreview? _preview;
