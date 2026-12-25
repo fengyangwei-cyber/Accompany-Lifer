@@ -8,10 +8,13 @@
     <Project Path="src/Youling.Gateway/Youling.Gateway.csproj" />
     <Project Path="src/Youling.Infrastructure.Local/Youling.Infrastructure.Local.csproj" />
     <Project Path="src/Youling.Infrastructure.Windows/Youling.Infrastructure.Windows.csproj" />
+    <Project Path="src/Youling.Ipc/Youling.Ipc.csproj" />
     <Project Path="src/Youling.Renderer/Youling.Renderer.csproj" />
+    <Project Path="src/Youling.Safety/Youling.Safety.csproj" />
     <Project Path="src/Youling.Sense/Youling.Sense.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Youling.Sense.Tests/Youling.Sense.Tests.csproj" />
     <Project Path="tests/Youling.Tests/Youling.Tests.csproj" />
   </Folder>
 </Solution>

@@ -5,6 +5,7 @@
     <RootNamespace>Youling.Sense</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Youling.Safety\Youling.Safety.csproj" />
     <ProjectReference Include="..\Youling.Contracts\Youling.Contracts.csproj" />
     <ProjectReference Include="..\Youling.Infrastructure.Windows\Youling.Infrastructure.Windows.csproj" />
   </ItemGroup>

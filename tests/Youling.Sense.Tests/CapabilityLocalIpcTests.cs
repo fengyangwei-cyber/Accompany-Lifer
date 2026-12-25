@@ -9,6 +9,33 @@ namespace Youling.Sense.Tests;
 
 public sealed class CapabilityLocalIpcTests
 {
+    [Fact]
+    public async Task DesktopStatusQueryReadsSenseWithoutStartingCapture()
+    {
+        var mic = new FakeCaptureAdapter(CapabilityKind.Microphone);
+        var clock = new ManualClock(Start);
+        await using var coordinator = new CapabilityLeaseCoordinator([mic], clock);
+        await coordinator.InitializeAsync();
+        var pipe = CapabilityPipeNames.CreateCurrentUserCapabilityPipe($"desktop-{Guid.NewGuid():N}");
+        var server = new CapabilityLocalIpcServer(coordinator, clock, pipe, TimeSpan.FromSeconds(2));
+        using var stop = new CancellationTokenSource();
+        var running = server.RunAsync(stop.Token);
+        try
+        {
+            var snapshots = await SenseStatusClient.QueryAsync(pipe);
+            Assert.NotNull(snapshots);
+            var snapshot = Assert.Single(snapshots);
+            Assert.Equal(CapabilityKind.Microphone, snapshot.Capability);
+            Assert.False(snapshot.IsEnabled);
+            Assert.False(mic.IsCapturing);
+        }
+        finally
+        {
+            stop.Cancel();
+            await running;
+        }
+    }
+
     private static readonly DateTimeOffset Start =
         new(2026, 12, 25, 8, 0, 0, TimeSpan.Zero);
 

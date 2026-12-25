@@ -75,6 +75,7 @@ public sealed class TrayService : IDisposable
         _window.Dispatcher.Invoke(() =>
         {
             _window.Show();
+            if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
             _window.Activate();
         });
     }

@@ -18,13 +18,13 @@ public partial class MemoryJournalWindow : Window
     private MemoryRecord? _selectedMemory;
     private DiaryEntry? _selectedDiary;
 
-    public MemoryJournalWindow()
+    public MemoryJournalWindow() : this(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Youling", "memories.db")) { }
+
+    internal MemoryJournalWindow(string path)
     {
         InitializeComponent();
-        var path = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Youling",
-            "memories.db");
         _store = new SqliteMemoryStore(path);
         _memories = new CompanionMemoryService(_store);
         Loaded += MemoryJournalWindow_Loaded;
@@ -105,6 +105,13 @@ public partial class MemoryJournalWindow : Window
 
         await _memories.ForgetAsync(_selectedMemory.Id);
         _selectedMemory = null;
+        TitleBox.Clear();
+        ContentBox.Clear();
+        DiaryBox.Clear();
+        _preview = null;
+        SaveButton.IsEnabled = false;
+        DiaryBox.IsReadOnly = true;
+        Sources.Text = "已移除记忆和相关日记，请重新生成草稿。";
         await RefreshAsync();
     }
 
@@ -117,25 +124,29 @@ public partial class MemoryJournalWindow : Window
             start,
             start.AddDays(1),
             DateTimeOffset.UtcNow);
-        var sourceLine = _preview.Sources.Count == 0
-            ? "这次不会使用任何长期记忆。\n\n"
-            : $"将使用这些记忆：{string.Join("、", _preview.Sources.Select(item => item.Title))}\n\n";
-        DiaryBox.Text = sourceLine + _preview.Body;
+        DiaryPicker.SelectedIndex = -1;
+        Sources.Text = _preview.Sources.Count == 0
+            ? "本次没有引用长期记忆。"
+            : $"引用记忆 · {string.Join("、", _preview.Sources.Select(item => item.Title))}";
+        DiaryBox.Text = _preview.Body;
+        DiaryBox.IsReadOnly = false;
+        SaveButton.IsEnabled = true;
+        DiaryBox.Focus();
     }
 
     private async void SaveDiary_Click(object sender, RoutedEventArgs e)
     {
-        if (_preview is null)
+        if (_preview is null || string.IsNullOrWhiteSpace(DiaryBox.Text))
         {
-            WpfMessageBox.Show(this, "请先预览今天将使用的记忆。", "有灵");
+            WpfMessageBox.Show(this, "请填写日记正文。", "有灵");
             return;
         }
-
-        var editedBody = DiaryBox.Text.Contains(_preview.Body, StringComparison.Ordinal)
-            ? _preview.Body
-            : DiaryBox.Text.Trim();
-        await _memories.SaveDiaryAsync(_preview, editedBody, DateTimeOffset.UtcNow);
+        SaveButton.IsEnabled = false;
+        var body = DiaryBox.Text.Trim();
+        var saved = await _memories.SaveDiaryAsync(_preview,
+            body == _preview.Body.Trim() ? null : body, DateTimeOffset.UtcNow);
         await RefreshAsync();
+        DiaryPicker.SelectedItem = DiaryPicker.Items.Cast<DiaryEntry>().FirstOrDefault(d => d.Id == saved.Id);
     }
 
     private void ExportDiary_Click(object sender, RoutedEventArgs e)
@@ -161,6 +172,8 @@ public partial class MemoryJournalWindow : Window
     private void MemoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         _selectedMemory = MemoryList.SelectedItem as MemoryRecord;
+        UpdateButton.IsEnabled = MentionButton.IsEnabled = ForgetButton.IsEnabled = _selectedMemory is not null;
+        MentionButton.Content = _selectedMemory?.MentionDisabled == true ? "恢复主动提起" : "停止主动提起";
         if (_selectedMemory is not null)
         {
             TitleBox.Text = _selectedMemory.Title;
@@ -171,8 +184,12 @@ public partial class MemoryJournalWindow : Window
     private void DiaryPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         _selectedDiary = DiaryPicker.SelectedItem as DiaryEntry;
+        ExportButton.IsEnabled = _selectedDiary is not null;
         if (_selectedDiary is not null)
         {
+            SaveButton.IsEnabled = false;
+            DiaryBox.IsReadOnly = true;
+            Sources.Text = "已保存 · 可导出为 Markdown";
             DiaryBox.Text = _selectedDiary.Body;
             _preview = null;
         }
@@ -180,6 +197,12 @@ public partial class MemoryJournalWindow : Window
 
     private async Task RefreshAsync()
     {
+        if (_preview is not null && SaveButton.IsEnabled)
+        {
+            _preview = null;
+            SaveButton.IsEnabled = false;
+            Sources.Text = "记忆有变化，请先复制需要保留的文字，再重新生成草稿。";
+        }
         MemoryList.ItemsSource = await _memories.ListForUserAsync(LocalPetId);
         var diaries = await _memories.ListDiariesAsync(LocalPetId);
         DiaryPicker.ItemsSource = diaries;

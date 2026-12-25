@@ -85,6 +85,18 @@ public partial class PetWindow : Window
 
     public string? LastMetricsPath { get; private set; }
 
+    internal void React(PetExpression face, PetMotionCue motion, bool freeze)
+    {
+        _renderer.SetSpeaking(false);
+        _renderer.Apply(face, motion, _reducedMotion);
+        _animationStartedAt = _clock.Elapsed.TotalSeconds;
+        _renderer.Render(.35f);
+        if (freeze) _frameTimer.Stop();
+        else _frameTimer.Start();
+        foreach (var item in _menu.Items.OfType<WpfMenuItem>().Take(6))
+            item.IsEnabled = !freeze;
+    }
+
     private WpfContextMenu BuildMenu()
     {
         var menu = new WpfContextMenu();
@@ -119,7 +131,7 @@ public partial class PetWindow : Window
         };
         menu.Items.Add(reduceMotion);
 
-        var close = new WpfMenuItem { Header = "关闭探针" };
+        var close = new WpfMenuItem { Header = "收起伙伴" };
         close.Click += (_, _) => Close();
         menu.Items.Add(close);
         return menu;

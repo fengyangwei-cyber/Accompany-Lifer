@@ -4,6 +4,7 @@
     <RootNamespace>Youling.Infrastructure.Windows</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Youling.Ipc\Youling.Ipc.csproj" />
     <ProjectReference Include="..\Youling.Contracts\Youling.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>

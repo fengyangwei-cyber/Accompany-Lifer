@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Youling.Application\Youling.Application.csproj" />
+    <ProjectReference Include="..\Youling.Ipc\Youling.Ipc.csproj" />
     <ProjectReference Include="..\Youling.Contracts\Youling.Contracts.csproj" />
     <ProjectReference Include="..\Youling.Domain\Youling.Domain.csproj" />
     <ProjectReference Include="..\Youling.Infrastructure.Local\Youling.Infrastructure.Local.csproj" />
