@@ -9,14 +9,14 @@ namespace Youling.Application.Memory;
 public static class MemoryPromptSelector
 {
     public static IReadOnlyList<string> Select(IEnumerable<MemoryRecord> records, string query,
-        int maximumItems = 2, int maximumCharactersPerItem = 180)
+        int maximumItems = 2, int maximumCharactersPerItem = 180, DateTimeOffset? now = null)
     {
         if (maximumItems <= 0 || maximumCharactersPerItem < 32) return [];
         var queryTokens = TextFeatures.Tokens(query);
         if (queryTokens.Count == 0) return [];
         return records
             .Where(record => record.Sensitivity == MemorySensitivity.Ordinary && !record.MentionDisabled &&
-                record.Title.Trim().Length >= 2)
+                record.Title.Trim().Length >= 2 && (now is null || record.ExpiresAt is null || record.ExpiresAt > now))
             .Select(record =>
             {
                 var haystack = record.Title + " " + record.Content;

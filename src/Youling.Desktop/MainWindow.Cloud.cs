@@ -60,8 +60,8 @@ public partial class MainWindow
         try
         {
             var service = new CompanionMemoryService(new SqliteMemoryStore(path));
-            var records = await service.BuildPromptContextAsync(MemoryJournalWindow.LocalPetId, DateTimeOffset.UtcNow, 48, token);
-            var matches = MemoryPromptSelector.Select(records, message);
+            var records = await service.ListForUserAsync(MemoryJournalWindow.LocalPetId, token);
+            var matches = MemoryPromptSelector.Select(records, message, now: DateTimeOffset.UtcNow);
             return string.Join(" / ", matches.Prepend(identity).Where(s => !string.IsNullOrWhiteSpace(s)));
         }
         catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)

@@ -88,6 +88,21 @@ public class ConversationMemoryTests
         Assert.StartsWith("深夜工作", single);
     }
 
+    [Fact]
+    public void RelevantOldMemoryIsFoundBeyondNewestFortyEightRows()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var old = Record("桌面应用开发原因", "用户说这么晚没睡是在开发桌面陪伴应用",
+            MemorySensitivity.Ordinary, now.AddDays(-90));
+        var recent = Enumerable.Range(0, 60).Select(index => Record($"日常记录{index}",
+            $"这只是第 {index} 条与颜色天气有关的小事", MemorySensitivity.Ordinary, now.AddMinutes(-index)));
+
+        var selected = MemoryPromptSelector.Select(recent.Append(old), "我的桌面应用开发进度怎么样");
+
+        var found = Assert.Single(selected);
+        Assert.StartsWith("桌面应用开发原因", found);
+    }
+
     private static MemoryRecord Record(string title, string content, MemorySensitivity sensitivity,
         DateTimeOffset now) => new(Guid.NewGuid(), Guid.NewGuid(), MemoryKind.Preference, title, content,
             MemorySourceKind.ExplicitUserText, null, now, null, false, sensitivity);

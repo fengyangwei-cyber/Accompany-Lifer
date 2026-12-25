@@ -153,17 +153,8 @@ public partial class MainWindow
             Feedback.Text = "请先在 DeepSeek 设置中启用云端语音朗读。";
             return;
         }
-        StopReading();
-        _speechStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
-        _audioPlayCount = 0;
-        var serial = ++_speechSerial;
-        _prompt = new object();
-        var job = new CancellationTokenSource(TimeSpan.FromSeconds(52));
-        _speechJob = job;
-        SetMouth(true);
-        UpdateActions();
-        Feedback.Text = "正在生成自然语音…";
-        _ = SpeakNeuralAsync(ReplyBody.Text, serial, job.Token);
+        var session = BeginSpeechStream();
+        if (session != null) CompleteSpeechStream(session, ReplyBody.Text);
     }
 
     private SpeechStreamSession? BeginSpeechStream()
@@ -343,61 +334,6 @@ public partial class MainWindow
             Text.Writer.TryComplete();
             try { Job.Cancel(); }
             catch (ObjectDisposedException) { }
-        }
-    }
-
-    private async Task SpeakNeuralAsync(string text, int serial, CancellationToken token)
-    {
-        string? path = null;
-        try
-        {
-            var directory = Path.Combine(Path.GetTempPath(), "Youling", "voice");
-            Directory.CreateDirectory(directory);
-            path = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".wav");
-            await NeuralVoiceService.SynthesizeAsync(text, _preferences, path, token);
-            token.ThrowIfCancellationRequested();
-            if (_closed || serial != _speechSerial || _prompt == null)
-            {
-                TryDelete(path);
-                return;
-            }
-            _speechFile = path;
-            path = null;
-            var player = new MediaPlayer
-            {
-                Volume = _preferences.Volume / 100d,
-                SpeedRatio = VoiceProfile().Speed
-            };
-            _player = player;
-            player.MediaEnded += (_, _) => Dispatcher.InvokeAsync(() => FinishSpeech(serial));
-            player.MediaFailed += (_, _) => Dispatcher.InvokeAsync(() =>
-            {
-                if (!_closed) Feedback.Text = "DeepSeek 返回的语音无法播放，请检查声音设备后重试。";
-                FinishSpeech(serial);
-            });
-            player.Open(new Uri(_speechFile));
-            player.Play();
-            Feedback.Text = "正在使用 DeepSeek 自然语音朗读";
-        }
-        catch (OperationCanceledException) { if (path != null) TryDelete(path); }
-        catch (DeepSeekSpeechException ex)
-        {
-            if (path != null) TryDelete(path);
-            if (!_closed && serial == _speechSerial && _prompt != null)
-            {
-                Feedback.Text = CloudSpeechMessage(ex.Code);
-                FinishSpeech(serial);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
-            or ArgumentException or UriFormatException or COMException)
-        {
-            if (path != null) TryDelete(path);
-            if (!_closed && serial == _speechSerial && _prompt != null)
-            {
-                Feedback.Text = "朗读未完成，仍可阅读文字。";
-                FinishSpeech(serial);
-            }
         }
     }
 
