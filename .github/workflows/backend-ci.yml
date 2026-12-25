@@ -1,0 +1,43 @@
+name: Backend checks
+
+on:
+  pull_request:
+    paths:
+      - "src/Youling.Contracts/**"
+      - "src/Youling.Gateway/**"
+      - "src/Youling.Guard/**"
+      - "src/Youling.Infrastructure.Windows/**"
+      - "src/Youling.Sense/**"
+      - "tests/Youling.Sense.Tests/**"
+      - "docs/交接/**"
+      - ".github/workflows/backend-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/Youling.Contracts/**"
+      - "src/Youling.Gateway/**"
+      - "src/Youling.Guard/**"
+      - "src/Youling.Infrastructure.Windows/**"
+      - "src/Youling.Sense/**"
+      - "tests/Youling.Sense.Tests/**"
+      - ".github/workflows/backend-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-backend:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.405"
+      - name: Restore backend tests
+        run: dotnet restore .\tests\Youling.Sense.Tests\Youling.Sense.Tests.csproj
+      - name: Run backend and privacy regressions
+        run: dotnet test .\tests\Youling.Sense.Tests\Youling.Sense.Tests.csproj --configuration Release --no-restore --logger "trx;LogFileName=backend-results.trx"
+      - name: Build gateway
+        run: dotnet build .\src\Youling.Gateway\Youling.Gateway.csproj --configuration Release --no-restore
