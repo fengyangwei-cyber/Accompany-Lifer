@@ -34,6 +34,20 @@ public enum UiAutomationObservationAvailability
 }
 
 /// <summary>
+/// 本地窗口标题/进程规则只输出枚举提示；原始标题不跨模块保存或传输。
+/// </summary>
+public enum WindowContentHint
+{
+    Unknown,
+    Document,
+    AlgorithmProblem,
+    Programming,
+    Video,
+    Chat,
+    FocusWork
+}
+
+/// <summary>
 /// 前台窗口与空闲节律的结构化观察。不得包含窗口标题正文、输入字符、
 /// 剪贴板内容、完整鼠标轨迹、命令行或本机绝对路径。
 /// </summary>
@@ -49,4 +63,5 @@ public sealed record WindowActivityObservation(
     DateTimeOffset ExpiresAt,
     UiAutomationObservationAvailability UiAutomationAvailability =
         UiAutomationObservationAvailability.NotRequested,
-    bool? ContainsPasswordField = null);
+    bool? ContainsPasswordField = null,
+    WindowContentHint ContentHint = WindowContentHint.Unknown);

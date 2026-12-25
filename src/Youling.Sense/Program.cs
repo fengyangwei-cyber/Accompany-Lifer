@@ -7,6 +7,7 @@ using Youling.Sense.Audio;
 using Youling.Sense.Capture;
 using Youling.Sense.Ipc;
 using Youling.Sense.Screen;
+using Youling.Sense.Scene;
 using Youling.Sense.UiAutomation;
 using Youling.Infrastructure.Windows.Platform;
 
@@ -39,6 +40,13 @@ var audioSessionFactory = new WindowsAudioCaptureSessionFactory();
 var uiAutomationProbeClient = new IsolatedUiAutomationProbeClient(
     UiAutomationWorkerLaunchOptionsFactory.CreateForCurrentEntryProcess());
 var windowObservationStore = new WindowActivityObservationStore();
+var sceneCorrections = new ManualSceneCorrectionStore();
+var sceneEvidenceEngine = new SceneEvidenceEngine(
+    [new RuleSceneEvidenceAdapter(), new DisabledLocalOcrSceneAdapter()],
+    sceneCorrections);
+var sceneEvidenceRuntime = new SceneEvidenceRuntime(
+    windowObservationStore,
+    sceneEvidenceEngine);
 ICaptureAdapter[] captureAdapters =
 [
     new WindowsMicrophoneCaptureAdapter(audioSessionFactory, audioPipeline),
@@ -113,6 +121,21 @@ if (args is ["--window-evidence-smoke"])
         && result.RemainingActiveLeases == 0
             ? 0
             : 6;
+}
+
+if (args is ["--scene-evidence-smoke"])
+{
+    var result = await SceneEvidenceSmokeRunner.RunAsync(
+        coordinator,
+        windowObservationStore,
+        sceneEvidenceEngine);
+    Console.WriteLine(
+        $"Scene evidence smoke: scene={result.Kind}; confidence={result.Confidence:F2}; "
+        + $"manual override={result.IsManualOverride}; ttl valid={result.HasValidTtl}; "
+        + $"window observations={result.WindowObservations}.");
+    return result.HasValidTtl && result.WindowObservations > 0
+        ? 0
+        : 6;
 }
 
 if (args is ["--uia-probe-smoke"])
@@ -195,7 +218,8 @@ try
 {
     await Task.WhenAll(
         pipeServer.RunAsync(shutdown.Token),
-        leaseMonitor.RunAsync(shutdown.Token));
+        leaseMonitor.RunAsync(shutdown.Token),
+        sceneEvidenceRuntime.RunAsync(shutdown.Token));
 }
 catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
 {

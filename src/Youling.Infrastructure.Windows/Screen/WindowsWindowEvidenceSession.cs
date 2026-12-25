@@ -151,7 +151,8 @@ internal sealed class WindowsWindowEvidenceSession(
                     : WindowCaptureDisposition.AllowedForFutureCapture,
                 now.Add(_options.ObservationTtl),
                 uiAutomationAvailability,
-                containsPasswordField);
+                containsPasswordField,
+                WindowContentClassifier.Classify(snapshot));
             lastSnapshot = snapshot;
             lastDecision = decision;
             lastEmittedAt = now;
