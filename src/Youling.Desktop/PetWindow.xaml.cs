@@ -21,7 +21,7 @@ namespace Youling.Desktop;
 /// A1/A4 探针：透明顶层表面、SkiaSharp 2.5D 骨骼采样、Alpha 命中与性能记录。
 /// 它不接入真实屏幕理解、语音或模型。
 /// </summary>
-public partial class PetWindow : Window
+public partial class PetWindow : Window, ICompanionPetWindow
 {
     private const int ExtendedStyleIndex = -20;
     private const long TransparentStyle = 0x00000020;
@@ -88,13 +88,13 @@ public partial class PetWindow : Window
 
     public string? LastMetricsPath { get; private set; }
 
-    internal event Action? TalkRequested;
-    internal void ShowNote(string? note)
+    public event Action? TalkRequested;
+    public void ShowNote(string? note)
     {
         NoteText.Text = note;
         Note.Visibility = note == null ? Visibility.Collapsed : Visibility.Visible;
     }
-    internal void SetSpirit(SpiritAsset? asset)
+    public void SetSpirit(SpiritAsset? asset)
     {
         _spirit = asset;
         _renderer.SetSpirit(asset);
@@ -105,9 +105,9 @@ public partial class PetWindow : Window
             _signatureAction.Visibility = action == null ? Visibility.Collapsed : Visibility.Visible;
         }
     }
-    internal void SetCoat(int coat) => _renderer.Coat = coat;
+    public void SetCoat(int coat) => _renderer.Coat = coat;
     private bool _frozen;
-    internal void SetSpeaking(bool value)
+    public void SetSpeaking(bool value)
     {
         _renderer.SetSpeaking(value);
         if (value && !_reducedMotion) _frameTimer.Start();
@@ -118,7 +118,7 @@ public partial class PetWindow : Window
         }
     }
 
-    internal void React(PetExpression face, PetMotionCue motion, bool freeze)
+    public void React(PetExpression face, PetMotionCue motion, bool freeze)
     {
         _renderer.SetSpeaking(false);
         _renderer.Apply(face, motion, _reducedMotion);

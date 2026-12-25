@@ -20,6 +20,11 @@ public sealed partial class SkiaPetRenderer
     {
         var w = _manifest.CanvasWidth;
         var h = _manifest.CanvasHeight;
+        if (!string.IsNullOrEmpty(asset.ModelFile))
+        {
+            DrawExternalModel(c, body, asset);
+            return;
+        }
         var size = Math.Min(w,h);
         var scale = Math.Min(.78f*w/body.Width,.68f*h/body.Height);
         var dx = body.Width*scale/2;
@@ -73,6 +78,23 @@ public sealed partial class SkiaPetRenderer
             c.DrawPath(mouth,line);
         }
         c.Restore();
+    }
+
+    private void DrawExternalModel(SKCanvas canvas, SKBitmap body, SpiritAsset asset)
+    {
+        var width = _manifest.CanvasWidth;
+        var height = _manifest.CanvasHeight;
+        var scale = Math.Min(width * .94f / body.Width, height * .9f / body.Height);
+        var drawWidth = body.Width * scale;
+        var drawHeight = body.Height * scale;
+        var time = _elapsed * (asset.Temperament switch { 1 => 1.45f, 2 => .7f, _ => 1f });
+        var moving = _motion != PetMotionCue.None && _expression != PetExpression.Serious;
+        var bob = moving ? MathF.Sin(time * 2) * 5 : 0;
+        canvas.Save();
+        canvas.Translate(width * .5f, height * .52f + bob);
+        if (_expression == PetExpression.Happy && moving) canvas.RotateDegrees(3 * MathF.Sin(time * 6));
+        canvas.DrawBitmap(body, new SKRect(-drawWidth / 2, -drawHeight / 2, drawWidth / 2, drawHeight / 2));
+        canvas.Restore();
     }
 
     private static void DrawArchetypeAccents(SKCanvas canvas, string archetypeId, float time,

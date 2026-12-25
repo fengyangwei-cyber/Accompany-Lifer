@@ -1,7 +1,9 @@
 using System.IO;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
+using Microsoft.Web.WebView2.Wpf;
 using SkiaSharp;
 using Youling.Application.Expressions;
 using Youling.Desktop.Integration;
@@ -24,6 +26,11 @@ internal partial class HatchWindow : Window
     private ArchetypeProfile? _selectedArchetype;
     private readonly string _initialArchetypeId;
     private bool _ideaMode;
+    private bool _modelMode;
+    private string _modelFile = "";
+    private byte[]? _modelPreviewPng;
+    private WebView2? _modelView;
+    private VrmWebViewHost? _vrmHost;
     private byte[]? _png;
     private int _generation;
     private bool _ready;
@@ -47,6 +54,9 @@ internal partial class HatchWindow : Window
         Temper.SelectedIndex = asset?.Temperament ?? 0;
         Story.Text = asset?.Story ?? "";
         _png = asset?.Png;
+        _modelFile = asset?.ModelFile ?? "";
+        _modelPreviewPng = _modelFile.Length > 0 ? asset?.Png : null;
+        _modelMode = _modelFile.Length > 0;
         foreach (var item in ArchetypeCatalog.All)
         {
             var choice = new WpfButton
@@ -58,10 +68,11 @@ internal partial class HatchWindow : Window
             PresetPanel.Children.Add(choice);
         }
         _ready = true;
-        PhotoModeButton.SetResourceReference(FrameworkElement.StyleProperty, "Primary");
+        UpdateModePanels();
         Status.Text = "物品抠图在本机完成；也可以直接选择或描述一个喜欢的角色原型。";
         Refresh();
-        Closed += (_, _) => { _stop.Cancel(); _renderer.Dispose(); };
+        if (_modelMode && !string.IsNullOrEmpty(_modelFile)) _ = EnsureVrmPreviewAsync();
+        Closed += (_, _) => { _stop.Cancel(); _vrmHost?.Dispose(); _renderer.Dispose(); };
     }
 
     private void Pick_Click(object sender, RoutedEventArgs e)
@@ -101,7 +112,7 @@ internal partial class HatchWindow : Window
     private SpiritAsset Current => new(_png!, Story.Text.Trim(), (int)Face.Value,
         Math.Max(0,StyleChoice.SelectedIndex), Math.Max(0,Temper.SelectedIndex),
         _ideaMode ? _selectedArchetype?.Id ?? _initialArchetypeId
-            : _photoPng != null ? "" : _initialArchetypeId);
+            : _photoPng != null ? "" : _initialArchetypeId, _modelMode ? _modelFile : "");
 
     private void Adjust(object sender, RoutedEventArgs e)
     {
@@ -123,6 +134,16 @@ internal partial class HatchWindow : Window
 
     private void Refresh()
     {
+        if (_modelMode)
+        {
+            Save.IsEnabled = VrmModelStore.IsStored(_modelFile);
+            Empty.Visibility = string.IsNullOrEmpty(_modelFile) ? Visibility.Visible : Visibility.Collapsed;
+            Preview.Visibility = Visibility.Collapsed;
+            if (_modelView != null)
+                _modelView.Visibility = string.IsNullOrEmpty(_modelFile) ? Visibility.Collapsed : Visibility.Visible;
+            return;
+        }
+        if (_modelView != null) _modelView.Visibility = Visibility.Collapsed;
         Save.IsEnabled = _png != null;
         Analyze.IsEnabled = _dialogue != null && _png != null;
         Cut.IsEnabled = _photo?.Mask != null;
@@ -136,17 +157,28 @@ internal partial class HatchWindow : Window
     private void Mode_Click(object sender, RoutedEventArgs e)
     {
         _ideaMode = sender == IdeaModeButton;
-        PhotoPanel.Visibility = _ideaMode ? Visibility.Collapsed : Visibility.Visible;
+        _modelMode = sender == ModelModeButton;
+        UpdateModePanels();
+        _png = _modelMode ? _modelPreviewPng : _ideaMode ? _archetypePng : _photoPng;
+        Status.Text = _modelMode
+            ? "只导入你拥有许可的 VRM / GLB。模型保存在本机，不上传到云端。"
+            : _ideaMode
+                ? "写下外形、性格或喜欢的角色气质，我会匹配一个原创造型与故事。"
+                : "选择照片后在本机抠图；点击 DeepSeek 识别并确认后才发送物品图。";
+        if (_modelMode && !string.IsNullOrEmpty(_modelFile)) _ = EnsureVrmPreviewAsync();
+        Refresh();
+    }
+
+    private void UpdateModePanels()
+    {
+        PhotoPanel.Visibility = _modelMode || _ideaMode ? Visibility.Collapsed : Visibility.Visible;
         IdeaPanel.Visibility = _ideaMode ? Visibility.Visible : Visibility.Collapsed;
+        ModelPanel.Visibility = _modelMode ? Visibility.Visible : Visibility.Collapsed;
         PhotoModeButton.ClearValue(FrameworkElement.StyleProperty);
         IdeaModeButton.ClearValue(FrameworkElement.StyleProperty);
-        (_ideaMode ? IdeaModeButton : PhotoModeButton)
+        ModelModeButton.ClearValue(FrameworkElement.StyleProperty);
+        (_modelMode ? ModelModeButton : _ideaMode ? IdeaModeButton : PhotoModeButton)
             .SetResourceReference(FrameworkElement.StyleProperty, "Primary");
-        _png = _ideaMode ? _archetypePng : _photoPng;
-        Status.Text = _ideaMode
-            ? "写下外形、性格或喜欢的角色气质，我会匹配一个原创造型与故事。"
-            : "选择照片后在本机抠图；点击 DeepSeek 识别并确认后才发送物品图。";
-        Refresh();
     }
 
     private void Preset_Click(object sender, RoutedEventArgs e)
@@ -171,6 +203,72 @@ internal partial class HatchWindow : Window
             ? "没有套用固定模板，按你的描述生成了一个原创小灵。你可以继续调整。"
             : $"匹配到「{profile.Name}」的气质：{profile.Summary}";
         ApplyArchetype(profile, message);
+    }
+
+    private async void PickModel_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "授权 VRM 模型|*.vrm;*.glb", Multiselect = false, Title = "选择你拥有使用许可的 VRM 模型"
+        };
+        if (picker.ShowDialog(this) != true) return;
+        try
+        {
+            var info = VrmModelStore.Import(picker.FileName);
+            _modelFile = info.StoredFile;
+            _modelPreviewPng = null;
+            _modelMode = true;
+            _ideaMode = false;
+            UpdateModePanels();
+            if (string.IsNullOrWhiteSpace(PetName.Text) || PetName.Text == "小绒")
+                PetName.Text = info.DisplayName[..Math.Min(10, info.DisplayName.Length)];
+            if (string.IsNullOrWhiteSpace(Story.Text))
+                Story.Text = $"来自用户导入并确认授权的 VRM 模型「{info.DisplayName}」。可以在故事与说话气质里补充它的性格。";
+            ModelInfo.Text = $"已保存在本机：{info.DisplayName}\n" +
+                $"作者：{(info.Authors.Count == 0 ? "模型未声明" : string.Join("、", info.Authors))}\n" +
+                $"许可：{info.LicenseUrl}\n商业使用：{info.CommercialUsage} · 修改：{info.Modification} · 分发：{info.Redistribution}";
+            MatchInfo.Text = "模型已保存在本机并只用于本应用。具体授权范围以模型内嵌元数据和作者许可为准。";
+            Status.Text = "正在加载 VRM 骨骼、贴图与表情…";
+            Refresh();
+            await EnsureVrmPreviewAsync();
+            Status.Text = "VRM 已成功加载。可双击预览摸头，或保存后带到桌面。";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+            or InvalidOperationException or COMException or TimeoutException)
+        {
+            Status.Text = "模型无法导入：" + ex.Message;
+        }
+    }
+
+    private async Task EnsureVrmPreviewAsync()
+    {
+        if (string.IsNullOrEmpty(_modelFile) || !VrmModelStore.IsStored(_modelFile)) return;
+        try
+        {
+            if (_modelView == null)
+            {
+                _modelView = new WebView2
+                {
+                    Visibility = Visibility.Visible,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
+                    VerticalAlignment = System.Windows.VerticalAlignment.Stretch, Margin = new Thickness(8)
+                };
+                System.Windows.Controls.Panel.SetZIndex(_modelView, 10);
+                PreviewStage.Children.Add(_modelView);
+                _vrmHost = await VrmWebViewHost.CreateAsync(_modelView);
+                _vrmHost.PatRequested += async () =>
+                    await _vrmHost.SetStateAsync(new VrmRenderState("happy", "play", false, ""));
+            }
+            var loaded = await _vrmHost!.LoadModelAsync(_modelFile, _stop.Token);
+            if (!loaded) throw new InvalidDataException("模型不是有效的 VRM，或包含无法读取的扩展。");
+            await _vrmHost.SetStateAsync(new VrmRenderState("neutral", "breathe", false, ""));
+            Refresh();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException
+            or COMException or TimeoutException or OperationCanceledException)
+        {
+            Status.Text = "VRM 预览未能加载：" + ex.Message;
+        }
     }
 
     private void ApplyArchetype(ArchetypeProfile profile, string message)
@@ -236,12 +334,31 @@ internal partial class HatchWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Status.Text = "无法移除，请检查存储权限。"; }
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e)
+    private async void Save_Click(object sender, RoutedEventArgs e)
     {
-        if (_png == null) return;
+        if (_modelMode)
+        {
+            if (!VrmModelStore.IsStored(_modelFile)) return;
+            await EnsureVrmPreviewAsync();
+            if (_vrmHost == null || _modelView == null) return;
+            try
+            {
+                await Task.Delay(180);
+                _modelPreviewPng = await _vrmHost.CapturePngAsync();
+                _png = _modelPreviewPng;
+            }
+            catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException
+                or COMException or TimeoutException)
+            {
+                Status.Text = "没有取得模型预览，请等待模型完全显示后再保存。";
+                return;
+            }
+        }
+        else if (_png == null) return;
         if (string.IsNullOrWhiteSpace(PetName.Text) || !PetName.Text.Trim().All(char.IsLetterOrDigit))
         { Status.Text = "名字可用中文、字母和数字，最多 10 个字。"; return; }
-        if (_existing && (_photo != null || _archetypePng != null) &&
+        if (_existing && (_photo != null || _archetypePng != null ||
+            (_modelMode && !string.IsNullOrEmpty(_modelFile))) &&
             WpfMessageBox.Show(this,"替换当前外观和故事？现有记忆和日记仍会保留。","有灵",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try
         {

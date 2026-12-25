@@ -15,7 +15,7 @@ public partial class MainWindow : Window
 {
     private readonly JsonControlStateStore _controlStore;
     private readonly ControlStateCoordinator _controls;
-    private PetWindow? _petProbe;
+    private ICompanionPetWindow? _petProbe;
     private TrayService? _tray;
     private GlobalHotKeyService? _globalHotKey;
 
@@ -78,11 +78,12 @@ public partial class MainWindow : Window
         }
 
         var area = SystemParameters.WorkArea;
-        _petProbe = new PetWindow
-        {
-            Left = area.Right - 245,
-            Top = area.Bottom - 245
-        };
+        ICompanionPetWindow surface = !string.IsNullOrEmpty(_spirit?.ModelFile)
+            ? new VrmPetWindow()
+            : new PetWindow();
+        surface.Left = area.Right - (_spirit?.ModelFile.Length > 0 ? 330 : 245);
+        surface.Top = area.Bottom - (_spirit?.ModelFile.Length > 0 ? 470 : 245);
+        _petProbe = surface;
         _petProbe.Closed += (_, _) =>
         {
             _petProbe = null;

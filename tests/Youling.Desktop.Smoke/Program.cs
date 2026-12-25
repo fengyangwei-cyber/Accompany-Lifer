@@ -15,6 +15,8 @@ internal static class Program
         if (Environment.GetCommandLineArgs() is [_, "--voice", var output]) return VoiceChecks.Run(output);
         if (Environment.GetCommandLineArgs() is [_, "--archetypes", var folder]) return ArchetypeChecks.Run(folder);
         if (Environment.GetCommandLineArgs() is [_, "--ui-gallery", var gallery]) return GalleryChecks.Run(gallery);
+        if (Environment.GetCommandLineArgs() is [_, "--vrm", var vrmModel, var vrmFolder])
+            return VrmChecks.Run(vrmModel, vrmFolder);
         var app = new App();
         app.InitializeComponent();
         var exitCode = 1;

@@ -27,6 +27,7 @@
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
      <Button x:Name="PhotoModeButton" Tag="photo" Click="Mode_Click" Content="心爱的物品" Margin="0,0,8,0"/>
      <Button x:Name="IdeaModeButton" Tag="idea" Click="Mode_Click" Content="从灵感孵化"/>
+     <Button x:Name="ModelModeButton" Tag="model" Click="Mode_Click" Content="授权模型" Margin="8,0,0,0"/>
     </StackPanel>
    </DockPanel>
    <Grid Margin="0,18,0,0">
@@ -34,7 +35,7 @@
     <Border Style="{StaticResource SoftCard}">
      <StackPanel>
       <Border Background="#F5F0E5" CornerRadius="14" Height="286" ClipToBounds="True">
-       <Grid>
+       <Grid x:Name="PreviewStage">
         <Ellipse Width="246" Height="246" Fill="#FAF3DE" Opacity=".78"/>
         <TextBlock x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center"
                    Text="在下面选一个原型，或者放入一张物品照片" Foreground="#7A847C" TextAlignment="Center"/>
@@ -57,6 +58,12 @@
                 ToolTip="可以写外形、性格、故事和喜欢的角色气质"/>
        <Button x:Name="MatchButton" Click="Match_Click" Content="帮我找到它" Margin="0,8,0,10" Style="{StaticResource Primary}"/>
        <WrapPanel x:Name="PresetPanel"/>
+      </StackPanel>
+      <StackPanel x:Name="ModelPanel" Margin="0,14,0,0" Visibility="Collapsed">
+       <TextBlock Text="导入你拥有使用许可的 VRM / GLB" FontWeight="SemiBold"/>
+       <TextBlock Text="模型与贴图完整保留在本机，导入时读取文件内嵌的 VRM 许可信息。正式角色需自行确认分发、修改和商业使用权限。" FontSize="12" Foreground="#748078" TextWrapping="Wrap" Margin="0,4,0,8"/>
+       <Button x:Name="PickModelButton" Click="PickModel_Click" Content="选择授权模型文件" Style="{StaticResource Primary}"/>
+       <TextBlock x:Name="ModelInfo" FontSize="12" Foreground="#5D6E64" TextWrapping="Wrap" Margin="0,9,0,0"/>
       </StackPanel>
       <TextBlock x:Name="Status" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="12" Foreground="#61736A"/>
      </StackPanel>
