@@ -29,7 +29,7 @@ public partial class MainWindow : Window
 
     private async Task RefreshPrivacyAsync()
     {
-        if (_checking) return;
+        if (_checking || _closed) return;
         _checking = true;
         try
         {
@@ -89,6 +89,8 @@ public partial class MainWindow : Window
             PetButton.Content = "请到桌面";
             PetButton.IsEnabled = !_paused;
         };
+        _petProbe.SetCoat(_preferences.Coat);
+        _petProbe.TalkRequested += () => StartDictation(false);
         _petProbe.Show();
         PetButton.Content = "收起伙伴";
         ShowMode();
@@ -99,7 +101,11 @@ public partial class MainWindow : Window
         Respond("摸摸");
     }
 
-    private void Speak_Click(object sender, RoutedEventArgs e) => Submit();
+    private void Speak_Click(object sender, RoutedEventArgs e)
+    {
+        if (_operation != null) { Interrupt(); return; }
+        Submit();
+    }
 
     private void Message_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
@@ -115,43 +121,36 @@ public partial class MainWindow : Window
             Message.Focus();
             return;
         }
-        Respond(Message.Text.Trim());
+        if (_dictating) return;
+        var input = Message.Text.Trim();
         Message.Clear();
+        Respond(input);
         Message.Focus();
     }
 
     private void Mood_Click(object sender, RoutedEventArgs e) =>
         Respond(((System.Windows.Controls.Button)sender).Content.ToString()!);
 
-    private void Respond(string message)
-    {
-        var reply = LocalReply.Respond(message);
-        ReplyTitle.Text = reply.Title;
-        ReplyBody.Text = reply.Body;
-        if (!_paused) Pose(reply.Face, reply.Motion);
-        else if (reply.Motion != PetMotionCue.SeriousSit)
-        {
-            ReplyTitle.Text = "还在休息中";
-            ReplyBody.Text = "结束暂停后再一起玩吧。你的留言没有保存。";
-        }
-    }
-
     private void Pose(PetExpression face, PetMotionCue motion)
     {
+        _poseStart = Environment.TickCount64;
         _portrait?.Apply(face, motion);
         _portrait?.Render(.35f);
-        _petProbe?.React(face, motion, _paused || _quiet);
+        _petProbe?.React(face, motion, Frozen);
     }
 
     private void ShowMode()
     {
-        if (_paused) Pose(PetExpression.Sleepy, PetMotionCue.Rest);
+        if (_safety) Pose(PetExpression.Serious, PetMotionCue.SeriousSit);
+        else if (_paused) Pose(PetExpression.Sleepy, PetMotionCue.Rest);
+        else if (_schedule.FocusRemaining != null) Pose(PetExpression.Focused, PetMotionCue.Settle);
         else if (_quiet) Pose(PetExpression.Caring, PetMotionCue.None);
         else Pose(PetExpression.Neutral, PetMotionCue.Breathe);
     }
 
     private void OpenMemoryJournal_Click(object sender, RoutedEventArgs e)
     {
+        Interrupt();
         new MemoryJournalWindow { Owner = this }.ShowDialog();
     }
 
@@ -162,28 +161,28 @@ public partial class MainWindow : Window
             var manifest = await new RigAssetLibrary().LoadAsync(
                 Path.Combine(AppContext.BaseDirectory, "assets", "rigs", "probe-sprite"));
             if (_closed) return;
-            _portrait = new SkiaPetRenderer(manifest, 220, 220);
+            _portrait = new SkiaPetRenderer(manifest, 360, 360);
             Portrait.Source = _portrait.Surface;
             await _controls.InitializeAsync(CancellationToken.None);
             if (_closed) return;
             _tray ??= new TrayService(this, _controls, UpdateControlStatus);
-            _globalHotKey ??= new GlobalHotKeyService(
-                this,
-                () => _ = ToggleQuietAsync());
+            RebindVoice();
             Workspace.IsEnabled = true;
             _ready = true;
+            InitializeCompanion();
             UpdateControlStatus();
             _ = RefreshPrivacyAsync();
             var ticks = 0;
             _timer.Tick += (_, _) =>
             {
+                CompanionTick();
                 if (++ticks % 5 == 0) _ = RefreshPrivacyAsync();
                 if (_paused != _controls.State.IsPausedAt(DateTimeOffset.UtcNow) ||
                     _quiet != IsQuiet()) UpdateControlStatus();
             };
             _timer.Start();
         }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             Mode.Text = "启动失败";
             ControlStatusText.Text = "无法读取伙伴资源或设置。请检查本地文件后重启。";
@@ -228,11 +227,12 @@ public partial class MainWindow : Window
         try
         {
             await change(CancellationToken.None);
-            UpdateControlStatus();
+            if (!_closed) UpdateControlStatus();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ControlStatusText.Text = "控制变化未保存；请检查本地存储后重试。";
+            UpdateControlStatus();
+            ControlStatusText.Text = "设置仅在本次生效，请检查本地存储。";
         }
     }
 
@@ -241,14 +241,26 @@ public partial class MainWindow : Window
 
     private void UpdateControlStatus()
     {
+        if (_closed) return;
+        _dismissAt = 0;
+        _petProbe?.ShowNote(null);
         _paused = _controls.State.IsPausedAt(DateTimeOffset.UtcNow);
         _quiet = IsQuiet();
+        if (_paused || _quiet) Interrupt();
+        if (_paused) _schedule.Focus(null);
+        Later.Visibility = Visibility.Collapsed;
+        UpdateActions();
         Mode.Text = _paused ? "●  已暂停" : _quiet ? "●  安静陪伴" : "●  陪伴中";
         Greeting.Text = _paused ? "休息一下，待会儿见" : _quiet ? "安安静静陪着你" :
             DateTime.Now.Hour switch { < 6 => "夜深了，慢慢来", < 12 => "早安，今天也一起吧", < 18 => "下午好，我在这里", _ => "晚上好，辛苦啦" };
         ControlStatusText.Text = _paused
             ? $"桌宠已静止，{_controls.State.PausedUntil!.Value.ToLocalTime():HH:mm} 恢复。可提前结束暂停。"
-            : _quiet ? "停止自主动作，仍会回应你的心情。" : "把我请到桌面，拖动换位置，右键切换动作。";
+            : _quiet ? "停止自主动作，仍会回应你的心情。" : "拖动桌宠换位置，双击说话，右键切换动作。";
+        if (!_paused && _schedule.FocusRemaining != null)
+        {
+            Mode.Text = "●  专注陪伴";
+            ControlStatusText.Text = _quiet ? "专注期间保持安静。" : "专注期间不主动打扰。结束时用文字提醒你。";
+        }
         PetButton.IsEnabled = !_paused || _petProbe is not null;
         QuietButton.Content = _quiet ? "退出安静模式" : "立即安静";
         Shortcut.Text = _globalHotKey?.Registered == true ? $"快捷键   {_globalHotKey.Gesture}" : "全局快捷键不可用";
@@ -260,6 +272,7 @@ public partial class MainWindow : Window
     {
         _closed = true;
         _timer.Stop();
+        ShutdownCompanion();
         _petProbe?.Close();
         _portrait?.Dispose();
         _globalHotKey?.Dispose();

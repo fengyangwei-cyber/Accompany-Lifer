@@ -28,6 +28,13 @@ public sealed class CapabilityLocalIpcTests
             Assert.Equal(CapabilityKind.Microphone, snapshot.Capability);
             Assert.False(snapshot.IsEnabled);
             Assert.False(mic.IsCapturing);
+            var lease = new SensorLease(Guid.NewGuid(), CapabilityKind.Microphone,
+                clock.UtcNow, clock.UtcNow.AddSeconds(4), "test-only");
+            await coordinator.HandleAsync(new CapabilityLeaseGrant(1, Guid.NewGuid(), clock.UtcNow, lease));
+            Assert.True(mic.IsCapturing);
+            Assert.True(await SenseStatusClient.StopAsync(CapabilityKind.Microphone, pipe));
+            Assert.False(mic.IsCapturing);
+            Assert.True(await SenseStatusClient.StopAsync(CapabilityKind.Microphone, pipe));
         }
         finally
         {

@@ -49,7 +49,8 @@ public sealed record GatewayTaskRequest(
     GatewayTaskKind Task,
     string OutputContract,
     int MaxOutputCharacters,
-    IReadOnlyList<GatewayInputPart> Input);
+    IReadOnlyList<GatewayInputPart> Input,
+    string? CompanionName = null);
 
 public enum GatewayStreamEventType
 {

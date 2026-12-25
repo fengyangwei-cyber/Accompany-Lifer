@@ -1,0 +1,87 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Youling.Gateway.Protocol;
+
+namespace Youling.Application.Expressions;
+
+public sealed class DialogueClient : IDisposable
+{
+    private readonly HttpClient _http;
+    private readonly string _secret;
+    private readonly Queue<(string Question, string Answer)> _turns = new();
+
+    public DialogueClient(Uri endpoint, string secret, HttpMessageHandler? handler = null)
+    {
+        if (endpoint.Scheme != "http" || endpoint.Host != "127.0.0.1" || secret.Length < 32)
+            throw new ArgumentException("A local gateway and device credential are required.");
+        _http = new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
+            { BaseAddress = endpoint };
+        _secret = secret;
+    }
+
+    public static DialogueClient? FromEnvironment() =>
+        Uri.TryCreate(Environment.GetEnvironmentVariable("YOULING_LOCAL_GATEWAY"), UriKind.Absolute, out var endpoint)
+        && endpoint.Scheme == "http" && endpoint.Host == "127.0.0.1"
+        && Environment.GetEnvironmentVariable("YOULING_DEVICE_SECRET") is { Length: >= 32 } key
+            ? new DialogueClient(endpoint, key) : null;
+
+    public async Task<string> AskAsync(string question, CancellationToken token, string? name = null)
+    {
+        if (string.IsNullOrWhiteSpace(question) || question.Length > 500 ||
+            LocalReply.Respond(question).Motion == PetMotionCue.SeriousSit)
+            throw new ArgumentException("Message requires local handling.", nameof(question));
+
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var nonce = Guid.NewGuid().ToString("N");
+        var proof = HMACSHA256.HashData(Encoding.UTF8.GetBytes(_secret),
+            Encoding.UTF8.GetBytes($"1\ndesktop\n{now}\n{nonce}"));
+        using var auth = await _http.PostAsJsonAsync("/v1/auth/device-token",
+            new DeviceTokenRequest(1, "desktop", now, nonce, Convert.ToBase64String(proof)), GatewayJson.Options, token);
+        auth.EnsureSuccessStatusCode();
+        var device = await auth.Content.ReadFromJsonAsync<DeviceTokenResponse>(GatewayJson.Options, token)
+            ?? throw new InvalidDataException();
+
+        var input = _turns.SelectMany(pair => new[] { pair.Question, pair.Answer }).Append(question)
+            .Select(text => new GatewayInputPart("text", text, null, null)).ToArray();
+        var task = new GatewayTaskRequest(1, Guid.NewGuid(), "companion", GatewayTaskKind.Dialogue,
+            GatewayProtocol.DialogueOutputContract, 600, input, name);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/tasks/stream")
+        {
+            Content = JsonContent.Create(task, options: GatewayJson.Options)
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", device.AccessToken);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+        response.EnsureSuccessStatusCode();
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(token));
+        var deltas = new StringBuilder();
+        long last = -1;
+        while (await reader.ReadLineAsync(token) is { } line)
+        {
+            var item = JsonSerializer.Deserialize<GatewayStreamEvent>(line, GatewayJson.Options)
+                ?? throw new InvalidDataException();
+            if (item.RequestId != task.RequestId || item.ProtocolVersion != 1 || item.Sequence <= last)
+                throw new InvalidDataException();
+            last = item.Sequence;
+            if (item.Type == GatewayStreamEventType.TextDelta)
+            {
+                deltas.Append(item.TextDelta);
+                if (deltas.Length > 600) throw new InvalidDataException();
+                continue;
+            }
+            if (item.Type != GatewayStreamEventType.Completed || item.StructuredOutput?.ReplyText is not { } answer
+                || string.IsNullOrWhiteSpace(answer) || answer.Length > 600
+                || (deltas.Length > 0 && answer != deltas.ToString())) throw new InvalidDataException();
+            token.ThrowIfCancellationRequested();
+            _turns.Enqueue((question, answer));
+            while (_turns.Count > 3) _turns.Dequeue();
+            return answer.Trim();
+        }
+        throw new InvalidDataException();
+    }
+
+    public void Clear() => _turns.Clear();
+    public void Dispose() => _http.Dispose();
+}

@@ -69,6 +69,23 @@ await using var coordinator = new CapabilityLeaseCoordinator(
     new SystemSenseClock());
 await coordinator.InitializeAsync();
 
+if (args is ["--dictation-self-test"])
+{
+    // 全程使用内存音频，不连接麦克风或扬声器。
+    using var synth = new System.Speech.Synthesis.SpeechSynthesizer();
+    using var buffer = new MemoryStream();
+    synth.SelectVoiceByHints(System.Speech.Synthesis.VoiceGender.NotSet,
+        System.Speech.Synthesis.VoiceAge.NotSet, 0, new System.Globalization.CultureInfo("zh-CN"));
+    synth.SetOutputToAudioStream(buffer, new System.Speech.AudioFormat.SpeechAudioFormatInfo(
+        48000, System.Speech.AudioFormat.AudioBitsPerSample.Sixteen, System.Speech.AudioFormat.AudioChannel.Mono));
+    const string phrase = "今天的天气很好";
+    synth.Speak(phrase);
+    var result = DictationServer.Recognize(buffer.ToArray());
+    var matched = result.TrimEnd('。', '.', '！') == phrase;
+    Console.WriteLine($"Offline Chinese synthesis / recognition round trip: {matched}.");
+    return matched ? 0 : 7;
+}
+
 if (args is ["--aec-self-test"])
 {
     var result = AecReplayDiagnostics.RunSelfTest(audioPipeline);
@@ -277,6 +294,9 @@ Console.WriteLine("Sense is resident with capture disabled until a valid short l
 try
 {
     await Task.WhenAll(
+        Youling.Infrastructure.Windows.Ipc.DictationClient.Pipe is { } voicePipe
+            ? new DictationServer(coordinator, audioPipeline, localVoiceGate, voicePipe, runtime: voiceGateRuntime).RunAsync(shutdown.Token)
+            : Task.CompletedTask,
         pipeServer.RunAsync(shutdown.Token),
         leaseMonitor.RunAsync(shutdown.Token),
         sceneEvidenceRuntime.RunAsync(shutdown.Token),

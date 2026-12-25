@@ -85,15 +85,35 @@ public partial class PetWindow : Window
 
     public string? LastMetricsPath { get; private set; }
 
+    internal event Action? TalkRequested;
+    internal void ShowNote(string? note)
+    {
+        NoteText.Text = note;
+        Note.Visibility = note == null ? Visibility.Collapsed : Visibility.Visible;
+    }
+    internal void SetCoat(int coat) => _renderer.Coat = coat;
+    private bool _frozen;
+    internal void SetSpeaking(bool value)
+    {
+        _renderer.SetSpeaking(value);
+        if (value && !_reducedMotion) _frameTimer.Start();
+        else if (_frozen)
+        {
+            _frameTimer.Stop();
+            _renderer.Render(.35f);
+        }
+    }
+
     internal void React(PetExpression face, PetMotionCue motion, bool freeze)
     {
         _renderer.SetSpeaking(false);
         _renderer.Apply(face, motion, _reducedMotion);
         _animationStartedAt = _clock.Elapsed.TotalSeconds;
         _renderer.Render(.35f);
+        _frozen = freeze;
         if (freeze) _frameTimer.Stop();
         else _frameTimer.Start();
-        foreach (var item in _menu.Items.OfType<WpfMenuItem>().Take(6))
+        foreach (var item in _menu.Items.OfType<WpfMenuItem>().Take(5))
             item.IsEnabled = !freeze;
     }
 
@@ -106,7 +126,9 @@ public partial class PetWindow : Window
         AddPreview(menu, "开心玩耍", PetExpression.Happy, PetMotionCue.Play);
         AddPreview(menu, "困倦", PetExpression.Sleepy, PetMotionCue.Rest);
         AddPreview(menu, "认真", PetExpression.Serious, PetMotionCue.SeriousSit);
-        AddPreview(menu, "说话口型", PetExpression.Caring, PetMotionCue.Breathe, speaking: true);
+        var talk = new WpfMenuItem { Header = "说话 · 本地转写" };
+        talk.Click += (_, _) => TalkRequested?.Invoke();
+        menu.Items.Add(talk);
         menu.Items.Add(new WpfSeparator());
 
         var stayOnTop = new WpfMenuItem
@@ -231,6 +253,11 @@ public partial class PetWindow : Window
     {
         if (e.LeftButton == MouseButtonState.Pressed)
         {
+            if (e.ClickCount == 2 && TalkRequested != null)
+            {
+                TalkRequested();
+                return;
+            }
             DragMove();
         }
     }

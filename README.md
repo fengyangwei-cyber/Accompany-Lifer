@@ -1,31 +1,38 @@
 # 有灵（Youling）
 
-《有灵》是一个运行在 Windows 上的桌面物灵朋友。它能理解用户正在做什么、听见用户说话、主动陪伴和提醒，并在关系冲突或伤害风险出现时认真保护用户。它由用户珍视的物品孵化，有自己的生命状态、记忆和表达方式。
+Windows 桌面上的布偶伙伴。当前版本提供本机 AI 对话、中文听写与朗读、主动陪伴、专注计时、动态布偶和本地日记。
 
-本仓库是产品、架构和实现的一体化工作区。当前可体验本地陪伴、记忆与日记，以及独立感知服务的状态查询。
+## 体验新版
 
-## 运行联调版
-
-在 Windows PowerShell 中进入仓库根目录，使用 .NET 10 SDK。
+Windows x64 下使用 .NET 10 SDK 和 PowerShell。在仓库根目录首次运行以下命令。
 
 ```powershell
+.\Install-YoulingModel.ps1
 .\Start-Youling.ps1 -Build
 ```
 
-再次启动可省略 -Build。脚本同时启动桌面、Sense 和 Guard，关闭主窗口后清理本次启动的子进程。使用 -LocalOnly 跳过启动后两项。主界面每五秒向当前用户的 Sense 查询状态，未连接时显示未知。查询不发放采集租约。
+已安装后直接运行 `.\Start-Youling.ps1`。更新代码后加 `-Build`。关闭主窗口会清理本次启动的子进程。启动脚本默认从仓库同级的 YoulingModels 目录加载 [Qwen2.5 0.5B Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) 和 [llama.cpp b13712](https://github.com/ggml-org/llama.cpp/releases/tag/b13712)。两份下载合计约 519 MB，安装脚本会核对 SHA-256。两个脚本均支持 `-Models` 或 `YOULING_MODELS` 指定其他目录。模型、运行库和本机记录不进仓库。
 
-点击兔子或输入「今天很开心」查看回应。点击「请到桌面」显示可拖动的伙伴，右键选择动作。安静模式停止自主动画，暂停期间仍显示离线安全提示。日记只从明确保存的记忆生成，聊天输入不自动入库。
-
-当前使用测试兔子和本机规则。尚未从桌面开放屏幕与声音授权、语音会话、云模型对话或照片孵化。透明窗口仍使用 WPF，性能限制见 docs/性能。
+- 对话使用本机推理，参考最近三轮成功问答。关闭窗口或清空后不再使用聊天上下文。明确写入记忆与日记的内容独立保存。小模型可能误解问题或编造细节。
+- 点击「请到桌面」后可拖动伙伴，右键切换动作。点主页布偶可以摸耳朵。伙伴设置可以修改名字、三种配色、陪伴频率和语音偏好。
+- 安装 Windows 中文语音识别和中文声音。点击「说话」、双击桌宠或按住 Ctrl+Alt+V 启动单句听写。松开快捷键、点击「说完了」、检测到句末停顿或达到 10 秒会结束采集。普通文字核对后再发送。安静、关闭麦克风等停用命令及离线支持提示可直接生效。点击「朗读」播放当前回复，Esc 打断。自动朗读默认关闭。
+- Ctrl+Alt+Q 切换安静。安静期间不主动邀请、不自动朗读。专注计时为 25 分钟。暂停和安静独立，结束暂停后保留原来的安静设置。
+- `-NoModel` 跳过推理服务，用简短规则回应。`-LocalOnly` 跳过 Sense 与 Guard 启动，不能听写。直接从 IDE 启动 Desktop 不会建立模型与语音会话。
 
 ## 验证
 
+先关闭正在运行的有灵，再在仓库根目录执行。
+
 ```powershell
-dotnet test Youling.slnx -c Release
-.\Start-Youling.ps1 -AutoCloseSeconds 5
+dotnet build Youling.slnx -c Release
+dotnet test Youling.slnx -c Release --no-build
+.\src\Youling.Sense\bin\Release\net10.0-windows10.0.19041.0\Youling.Sense.exe --dictation-self-test
+.\Start-Youling.ps1 -Verify
 ```
 
-测试覆盖本地逻辑、离线安全优先级、命名管道查询、感知服务、网关和隐私回归。真实音视频采集需要单独授权验证。
+听写自检在内存中合成中文再识别，不开麦、不外放。桌面验证需要已安装本机模型、允许点击说话、启用 AI 且未暂停。它使用固定测试对话，检查采集关闭状态、桌宠显示、问答、打断、清空、离线安全、专注和设置窗口，在系统临时目录生成 Youling-Smoke.png。自动化测试不代替真实麦克风和音箱的试听。
+
+设计、验证与局限见[桌面陪伴联调记录](docs/开发/桌面陪伴联调记录.md)。
 
 ## 技术基线
 

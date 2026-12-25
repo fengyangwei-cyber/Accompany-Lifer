@@ -17,13 +17,8 @@
                MouseLeftButtonDown="Body_MouseLeftButtonDown"
                MouseRightButtonUp="Surface_MouseRightButtonUp"
                Stretch="Fill" />
-        <TextBlock Margin="0,0,0,8"
-                   VerticalAlignment="Bottom"
-                   Foreground="#6A4B3A"
-                   FontSize="11"
-                   IsHitTestVisible="False"
-                   Text="拖动 · 右键菜单 · 空白穿透"
-                   TextAlignment="Center" />
+        <Border x:Name="Note" Visibility="Collapsed" CornerRadius="12" Background="#FFF9F0" Padding="10,6" VerticalAlignment="Top" IsHitTestVisible="False">
+            <TextBlock x:Name="NoteText" Foreground="#255649" FontSize="12" TextWrapping="Wrap" TextAlignment="Center"/>
+        </Border>
     </Grid>
 </Window>
-

@@ -199,6 +199,7 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
                 CapabilityLeaseRenewal renewal => HandleRenewal(renewal, now),
                 CapabilityLeaseRevoke revoke => await HandleRevokeAsync(revoke)
                     .ConfigureAwait(false),
+                CapabilityStopRequest stop => await StopCapabilityAsync(stop).ConfigureAwait(false),
                 HostHeartbeat heartbeat => HandleHeartbeat(heartbeat),
                 _ => Acknowledge(
                     message,
@@ -593,6 +594,19 @@ public sealed class CapabilityLeaseCoordinator : IAsyncDisposable
             renewal.Capability,
             renewal.ExpiresAt,
             "Lease expiration extended.");
+    }
+
+    private async ValueTask<CapabilityLeaseAcknowledgement> StopCapabilityAsync(CapabilityStopRequest stop)
+    {
+        if (!_adapters.ContainsKey(stop.Capability))
+            return Reject(stop, CapabilityLeaseResult.RejectedUnknownCapability, "Unsupported capability.");
+        var active = _activeLeases.GetValueOrDefault(stop.Capability);
+        if (active != null && !await StopLeaseAsync(active, "user-stop").ConfigureAwait(false))
+            return Reject(stop, CapabilityLeaseResult.RejectedCaptureStopFailed, "Stop failed.");
+        if (GetSnapshot(stop.Capability).IsEnabled)
+            return Reject(stop, CapabilityLeaseResult.RejectedCaptureStopFailed, "Still active.");
+        return Acknowledge(stop, active == null ? CapabilityLeaseResult.AlreadyStopped : CapabilityLeaseResult.Revoked,
+            null, stop.Capability, null, "Stopped.");
     }
 
     private async ValueTask<CapabilityLeaseAcknowledgement> HandleRevokeAsync(

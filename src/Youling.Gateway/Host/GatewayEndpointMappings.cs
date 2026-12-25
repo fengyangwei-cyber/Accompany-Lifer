@@ -265,7 +265,7 @@ public static class GatewayEndpointMappings
                 request.Task,
                 request.OutputContract,
                 request.MaxOutputCharacters,
-                request.Input);
+                request.Input, request.CompanionName);
 
             try
             {

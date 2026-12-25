@@ -28,7 +28,7 @@ public sealed class TrayService : IDisposable
         menu.Items.Add("显示控制中心", null, (_, _) => ShowWindow());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("立即安静 / 恢复主动", null, (_, _) => RunAndRefresh(controls.SetQuietAsync(
-            !controls.State.QuietMode,
+            !controls.State.IsQuietAt(DateTimeOffset.UtcNow),
             duration: null,
             CancellationToken.None).AsTask()));
         menu.Items.Add("暂停 15 分钟", null, (_, _) => RunAndRefresh(controls.PauseAsync(
@@ -87,7 +87,7 @@ public sealed class TrayService : IDisposable
             await operation.ConfigureAwait(true);
             _window.Dispatcher.Invoke(_refreshStatus);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _window.Dispatcher.Invoke(() => _refreshStatus());
         }

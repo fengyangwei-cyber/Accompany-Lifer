@@ -20,6 +20,7 @@ public static class CapabilityProtocol
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "messageType")]
 [JsonDerivedType(typeof(CapabilityLeaseGrant), "capabilityLeaseGrant")]
 [JsonDerivedType(typeof(CapabilityLeaseRenewal), "capabilityLeaseRenewal")]
+[JsonDerivedType(typeof(CapabilityStopRequest), "capabilityStopRequest")]
 [JsonDerivedType(typeof(CapabilityLeaseRevoke), "capabilityLeaseRevoke")]
 [JsonDerivedType(typeof(HostHeartbeat), "hostHeartbeat")]
 [JsonDerivedType(typeof(CapabilityLeaseAcknowledgement), "capabilityLeaseAcknowledgement")]
@@ -67,6 +68,10 @@ public sealed record CapabilityLeaseRenewal(
     CapabilityKind Capability,
     DateTimeOffset ExpiresAt)
     : CapabilityProtocolMessage(ProtocolVersion, MessageId, SentAt);
+
+/// <summary>用户主动停止指定能力，不要求桌面持有现有租约标识。</summary>
+public sealed record CapabilityStopRequest(int ProtocolVersion, Guid MessageId, DateTimeOffset SentAt,
+    CapabilityKind Capability) : CapabilityProtocolMessage(ProtocolVersion, MessageId, SentAt);
 
 public sealed record CapabilityLeaseRevoke(
     int ProtocolVersion,

@@ -3,5 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Youling.Gateway</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Youling.Contracts\Youling.Contracts.csproj" />
+  </ItemGroup>
 </Project>
 

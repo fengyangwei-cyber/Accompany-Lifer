@@ -15,6 +15,9 @@ public sealed class GlobalHotKeyService : IDisposable
     private const uint ModControl = 0x0002;
     private const uint ModNoRepeat = 0x4000;
     private const uint KeyQ = 0x51;
+    private const uint KeyV = 0x56;
+    private readonly Action? _voice;
+    public bool VoiceRegistered { get; private set; }
 
     private readonly Window _window;
     private readonly Action _callback;
@@ -22,8 +25,9 @@ public sealed class GlobalHotKeyService : IDisposable
     private nint _handle;
     private bool _disposed;
 
-    public GlobalHotKeyService(Window window, Action callback)
+    public GlobalHotKeyService(Window window, Action callback, Action? voice = null)
     {
+        _voice = voice;
         _window = window ?? throw new ArgumentNullException(nameof(window));
         _callback = callback ?? throw new ArgumentNullException(nameof(callback));
         if (new WindowInteropHelper(window).Handle is { } existing && existing != 0)
@@ -48,6 +52,7 @@ public sealed class GlobalHotKeyService : IDisposable
         _handle = handle;
         _source = HwndSource.FromHwnd(handle);
         _source?.AddHook(WindowProcedure);
+        VoiceRegistered = _voice != null && RegisterHotKey(handle, HotKeyId + 1, ModControl | ModAlt | ModNoRepeat, KeyV);
         Registered = RegisterHotKey(handle, HotKeyId, ModControl | ModAlt | ModNoRepeat, KeyQ);
     }
 
@@ -64,6 +69,11 @@ public sealed class GlobalHotKeyService : IDisposable
             handled = true;
         }
 
+        if (message == WmHotKey && wParam.ToInt64() == HotKeyId + 1 && VoiceRegistered)
+        {
+            _voice?.Invoke();
+            handled = true;
+        }
         return 0;
     }
 
@@ -78,6 +88,7 @@ public sealed class GlobalHotKeyService : IDisposable
         _window.SourceInitialized -= Window_SourceInitialized;
         if (_handle != 0)
         {
+            if (VoiceRegistered) UnregisterHotKey(_handle, HotKeyId + 1);
             if (Registered)
             {
                 UnregisterHotKey(_handle, HotKeyId);

@@ -126,6 +126,74 @@ public sealed class B6GatewayHttpTests
         Assert.Equal("provider_output_invalid", error.Error?.Code);
     }
 
+    [Fact]
+    public async Task DesktopDialogueUsesApprovedRouteAndDropsClearedHistory()
+    {
+        var config = CreateConfiguration().ToDictionary(
+            item => item.Key.Replace("device-1", "desktop", StringComparison.Ordinal), item => item.Value);
+        config["Gateway:Runtime:Routes:0:Route"] = "companion";
+        config["Gateway:Runtime:Routes:0:AdapterId"] = "local-chat";
+        config["Gateway:Runtime:RequestTimeoutMilliseconds"] = "5000";
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Configuration.AddInMemoryCollection(config);
+        var handler = new ModelStub();
+        using var adapter = new LocalChatAdapter(new Uri("http://127.0.0.1:8000"), null, handler);
+        builder.Services.AddSingleton<IModelProviderAdapter>(adapter);
+        builder.Services.AddYoulingGateway(builder.Configuration);
+        await using var app = builder.Build();
+        app.MapYoulingGateway();
+        await app.StartAsync();
+        var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+        using var client = new Youling.Application.Expressions.DialogueClient(new Uri(address), DeviceSecret);
+        Assert.Equal("你好", await client.AskAsync("早上好", default));
+        Assert.Equal("你好", await client.AskAsync("午安", default));
+        Assert.Equal(4, handler.Messages.Count);
+        Assert.Equal(("assistant", "你好"), handler.Messages[2]);
+        client.Clear();
+        Assert.Equal("你好", await client.AskAsync("新会话", default));
+        Assert.Equal(2, handler.Messages.Count);
+        await Assert.ThrowsAsync<ArgumentException>(() => client.AskAsync("我现在想死", default));
+        Assert.Equal("新会话", handler.Messages[1].Text);
+        handler.Truncate = true;
+        await Assert.ThrowsAsync<InvalidDataException>(() => client.AskAsync("断流", default));
+    }
+
+    [Theory]
+    [InlineData("我叫星河。", "我叫什么名字？", "你叫星河。")]
+    [InlineData("你好", "我叫什么", "这几句里还没听清你的名字。你希望我怎么称呼你？")]
+    [InlineData("我叫星河。", "你叫什么", "我叫团团，是陪在你桌边的布偶兔。")]
+    public async Task IdentityOnlyUsesCurrentUserTurns(string intro, string question, string expected)
+    {
+        var stub = new ModelStub();
+        using var adapter = new LocalChatAdapter(new Uri("http://127.0.0.1:8000"), null, stub);
+        var inputs = new[] { intro, "我叫苹果", question }
+            .Select(x => new GatewayInputPart("text", x, null, null)).ToArray();
+        var invocation = new ProviderInvocation(Guid.NewGuid(), "companion", GatewayTaskKind.Dialogue,
+            GatewayProtocol.DialogueOutputContract, 600, inputs, "团团");
+        var result = new List<ProviderStreamChunk>();
+        await foreach (var item in adapter.ExecuteAsync(invocation, default)) result.Add(item);
+        Assert.Empty(stub.Messages);
+        var json = Assert.Single(result).StructuredJson;
+        Assert.Equal(expected, JsonSerializer.Deserialize<GatewayStructuredOutput>(json!, GatewayJson.Options)!.ReplyText);
+    }
+
+    private sealed class ModelStub : HttpMessageHandler
+    {
+        public List<(string Role, string Text)> Messages { get; } = [];
+        public bool Truncate { get; set; }
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));
+            Messages.Clear();
+            foreach (var part in json.RootElement.GetProperty("messages").EnumerateArray())
+                Messages.Add((part.GetProperty("role").GetString()!, part.GetProperty("content").GetString()!));
+            var content = """data: {"choices":[{"delta":{"content":"你好"}}]}""" + "\n\n";
+            if (!Truncate) content += "data: [DONE]\n\n";
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(content) };
+        }
+    }
+
     private static Dictionary<string, string?> CreateConfiguration() =>
         new()
         {

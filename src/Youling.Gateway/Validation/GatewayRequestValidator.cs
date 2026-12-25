@@ -22,6 +22,7 @@ public static class GatewayRequestValidator
             || !Enum.IsDefined(request.Task)
             || request.OutputContract != GatewayProtocol.DialogueOutputContract
             || request.MaxOutputCharacters is < 1 or > GatewayProtocol.MaximumOutputCharacters
+            || request.CompanionName is { } name && (name.Length is < 1 or > 10 || !name.All(char.IsLetterOrDigit))
             || request.Input is null
             || request.Input.Count is < 1 or > GatewayProtocol.MaximumInputParts)
         {

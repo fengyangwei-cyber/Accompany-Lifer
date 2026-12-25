@@ -9,5 +9,8 @@
     <ProjectReference Include="..\Youling.Contracts\Youling.Contracts.csproj" />
     <ProjectReference Include="..\Youling.Infrastructure.Windows\Youling.Infrastructure.Windows.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Speech" Version="10.0.0" />
+  </ItemGroup>
 </Project>
 

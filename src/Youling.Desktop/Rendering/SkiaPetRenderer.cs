@@ -9,7 +9,7 @@ using Youling.Renderer.Rig;
 namespace Youling.Desktop.Rendering;
 
 /// <summary>
-/// 2.5D 探针渲染器：骨骼、关键帧和表情来自本地清单，Skia 输出预乘 Alpha 位图。
+/// 2.5D 布偶渲染器：骨骼、关键帧和表情来自本地清单，Skia 输出预乘 Alpha 位图。
 /// </summary>
 public sealed class SkiaPetRenderer : IDisposable
 {
@@ -21,6 +21,11 @@ public sealed class SkiaPetRenderer : IDisposable
     private PetExpression _expression = PetExpression.Neutral;
     private PetMotionCue _motion = PetMotionCue.Breathe;
     private bool _speaking;
+    private float _elapsed;
+    public int Coat { get; set; }
+    private uint Fur => Coat switch { 1 => 0xFFF2CCAB, 2 => 0xFFA5D6BF, _ => 0xFFA5C5DC };
+    private uint Edge => Coat switch { 1 => 0xFF79523F, 2 => 0xFF305D54, _ => 0xFF3B536D };
+    private uint Scarf => Coat switch { 1 => 0xFFBE5F72, 2 => 0xFFD9913B, _ => 0xFFE78250 };
 
     public SkiaPetRenderer(RigManifest manifest, int width, int height)
     {
@@ -58,6 +63,7 @@ public sealed class SkiaPetRenderer : IDisposable
 
     public void Render(float elapsedSeconds)
     {
+        _elapsed = elapsedSeconds;
         var animationId = ResolveAnimation(_motion, _speaking);
         using var canvas = new SKCanvas(_bitmap);
         canvas.Clear(SKColors.Transparent);
@@ -105,43 +111,55 @@ public sealed class SkiaPetRenderer : IDisposable
 
     private static void DrawShadow(SKCanvas canvas, IReadOnlyDictionary<string, Matrix3x2> world)
     {
+        using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 8);
         using var shadow = new SKPaint
         {
             Color = new SKColor(40, 48, 58, 45),
             IsAntialias = true,
-            MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 8)
+            MaskFilter = blur
         };
         var root = world["root"];
         canvas.DrawOval(root.M31, root.M32 + 4, 146, 28, shadow);
     }
 
-    private static void DrawBody(SKCanvas canvas, IReadOnlyDictionary<string, Matrix3x2> world)
+    private void DrawBody(SKCanvas canvas, IReadOnlyDictionary<string, Matrix3x2> world)
     {
         canvas.Save();
         ApplyWorld(canvas, world["body"]);
-        using var fill = Solid(0xFF8CA6B8);
+        using var fill = Solid(Fur);
         using var stroke = Outline();
-        var rect = new SKRoundRect(new SKRect(-82, -58, 82, 72), 54, 54);
-        canvas.DrawRoundRect(rect, fill);
-        canvas.DrawRoundRect(rect, stroke);
-        using var seam = new SKPaint
+        using var cream = Solid(0xFFFFF4DE);
+        using var knit = Solid(Scarf);
+        using var fold = Solid(0x33472726);
+        canvas.DrawOval(76, 40, 28, 28, cream);
+        canvas.DrawOval(76, 40, 28, 28, stroke);
+        canvas.DrawOval(0, 4, 85, 90, fill);
+        canvas.DrawOval(0, 4, 85, 90, stroke);
+        canvas.DrawOval(0, 23, 58, 60, cream);
+        foreach (int side in new[] { -1, 1 })
         {
-            Color = new SKColor(0xFF6F8A9C),
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = 5,
-            StrokeCap = SKStrokeCap.Round
-        };
-        using var path = new SKPath();
-        path.MoveTo(-62, 10);
-        path.QuadTo(0, 34, 62, 10);
-        canvas.DrawPath(path, seam);
+            canvas.DrawOval(52 * side, 73, 38, 26, fill);
+            canvas.DrawOval(52 * side, 73, 38, 26, stroke);
+            canvas.DrawOval(52 * side, 78, 21, 12, cream);
+            canvas.Save();
+            canvas.Translate(69 * side, 0);
+            canvas.RotateDegrees(side * (_expression == PetExpression.Happy ? 65 : 20));
+            canvas.DrawOval(0, 0, 22, 37, fill);
+            canvas.DrawOval(0, 0, 22, 37, stroke);
+            canvas.Restore();
+        }
+        canvas.DrawRoundRect(new SKRect(-78, -62, 78, -21), 18, 18, knit);
+        canvas.DrawRoundRect(new SKRect(-78, -62, 78, -21), 18, 18, stroke);
+        canvas.DrawRoundRect(new SKRect(-78, -48, 78, -34), 7, 7, fold);
+        canvas.DrawCircle(-33, -23, 14, cream);
+        canvas.DrawCircle(-33, -23, 14, stroke);
         canvas.Restore();
     }
 
-    private static void DrawEars(SKCanvas canvas, IReadOnlyDictionary<string, Matrix3x2> world)
+    private void DrawEars(SKCanvas canvas, IReadOnlyDictionary<string, Matrix3x2> world)
     {
-        using var fill = Solid(0xFF829BAD);
+        using var fill = Solid(Fur);
+        using var pink = Solid(0xFFFFC2B0);
         using var stroke = Outline();
 
         canvas.Save();
@@ -153,6 +171,7 @@ public sealed class SkiaPetRenderer : IDisposable
         left.CubicTo(24, -70, 22, -18, 0, 20);
         canvas.DrawPath(left, fill);
         canvas.DrawPath(left, stroke);
+        canvas.DrawOval(-1, -40, 8, 39, pink);
         canvas.Restore();
 
         canvas.Save();
@@ -164,6 +183,7 @@ public sealed class SkiaPetRenderer : IDisposable
         right.CubicTo(38, -72, 28, -18, 0, 20);
         canvas.DrawPath(right, fill);
         canvas.DrawPath(right, stroke);
+        canvas.DrawOval(10, -38, 9, 38, pink);
         using var stitch = new SKPaint
         {
             Color = new SKColor(0xFFD17B4B),
@@ -177,15 +197,26 @@ public sealed class SkiaPetRenderer : IDisposable
         canvas.Restore();
     }
 
-    private static void DrawHead(SKCanvas canvas, IReadOnlyDictionary<string, Matrix3x2> world)
+    private void DrawHead(SKCanvas canvas, IReadOnlyDictionary<string, Matrix3x2> world)
     {
         canvas.Save();
         ApplyWorld(canvas, world["head"]);
-        using var fill = Solid(0xFF9BB3C3);
+        using var fill = Solid(Fur);
         using var stroke = Outline();
-        var rect = new SKRoundRect(new SKRect(-78, -64, 78, 62), 58, 58);
-        canvas.DrawRoundRect(rect, fill);
-        canvas.DrawRoundRect(rect, stroke);
+        using var head = new SKPath();
+        head.MoveTo(0, -78);
+        head.CubicTo(67, -78, 87, -42, 100, 2);
+        head.CubicTo(116, 62, 57, 79, 0, 79);
+        head.CubicTo(-57, 79, -116, 62, -100, 2);
+        head.CubicTo(-87, -42, -67, -78, 0, -78);
+        head.Close();
+        canvas.DrawPath(head, fill);
+        canvas.DrawPath(head, stroke);
+        using var cream = Solid(0xFFFFF6E7);
+        canvas.DrawOval(0, 26, 57, 38, cream);
+        using var light = Solid(0x69FFFFFF);
+        canvas.DrawOval(-25, -58, 21, 6, light);
+        canvas.DrawCircle(-55, -49, 6, light);
         canvas.Restore();
     }
 
@@ -195,7 +226,7 @@ public sealed class SkiaPetRenderer : IDisposable
         ApplyWorld(canvas, world["face"]);
 
         using var eye = Solid(0xFF3C2E28);
-        using var buttonGlint = Solid(0xFFC6A780);
+        using var buttonGlint = Solid(0xFFFFFFFF);
         using var line = new SKPaint
         {
             Color = new SKColor(0xFF3C2E28),
@@ -206,16 +237,18 @@ public sealed class SkiaPetRenderer : IDisposable
         };
         using var cheek = Solid(0x88D98E88);
 
-        var eyeHeight = _expression == PetExpression.Sleepy ? 4 : 20;
+        var blink = _motion != PetMotionCue.None && _elapsed % 4.3f is > 4.12f;
+        var eyeHeight = _expression is PetExpression.Sleepy or PetExpression.Happy || blink ? 3 : 17;
         canvas.DrawOval(-37, -8, 13, eyeHeight, eye);
         canvas.DrawOval(37, -8, 13, eyeHeight, eye);
-        if (_expression != PetExpression.Sleepy)
+        if (eyeHeight > 3)
         {
             canvas.DrawCircle(-39, -12, 3.5f, buttonGlint);
             canvas.DrawCircle(35, -12, 3.5f, buttonGlint);
         }
 
-        if (_expression is PetExpression.Happy or PetExpression.Caring)
+        canvas.DrawOval(0, 12, 7, 5, eye);
+        if (_expression is not (PetExpression.Serious or PetExpression.Worried))
         {
             canvas.DrawCircle(-53, 12, 10, cheek);
             canvas.DrawCircle(53, 12, 10, cheek);
@@ -247,17 +280,19 @@ public sealed class SkiaPetRenderer : IDisposable
                 break;
         }
 
-        canvas.DrawPath(mouth, line);
+        if (_speaking)
+            canvas.DrawOval(0, 30, 11, 4 + Math.Abs(MathF.Sin(_elapsed * 12)) * 8, eye);
+        else canvas.DrawPath(mouth, line);
         canvas.Restore();
     }
 
-    private static void DrawIdentityPatch(SKCanvas canvas, IReadOnlyDictionary<string, Matrix3x2> world)
+    private void DrawIdentityPatch(SKCanvas canvas, IReadOnlyDictionary<string, Matrix3x2> world)
     {
         canvas.Save();
         ApplyWorld(canvas, world["body"]);
         canvas.Translate(42, 12);
         canvas.RotateDegrees(8);
-        using var patch = Solid(0xFFD6804D);
+        using var patch = Solid(Scarf);
         using var stitch = new SKPaint
         {
             Color = new SKColor(0xFFFFE0BD),
@@ -267,7 +302,7 @@ public sealed class SkiaPetRenderer : IDisposable
             StrokeCap = SKStrokeCap.Round
         };
         var rect = new SKRect(-21, -18, 21, 18);
-        canvas.DrawRect(rect, patch);
+        canvas.DrawRoundRect(rect, 7, 7, patch);
         canvas.DrawLine(-13, -10, -5, -2, stitch);
         canvas.DrawLine(13, -10, 5, -2, stitch);
         canvas.DrawLine(-13, 10, -5, 3, stitch);
@@ -283,10 +318,10 @@ public sealed class SkiaPetRenderer : IDisposable
             Style = SKPaintStyle.Fill
         };
 
-    private static SKPaint Outline() =>
+    private SKPaint Outline() =>
         new()
         {
-            Color = new SKColor(0xFF526B7D),
+            Color = new SKColor(Edge),
             IsAntialias = true,
             Style = SKPaintStyle.Stroke,
             StrokeWidth = 6

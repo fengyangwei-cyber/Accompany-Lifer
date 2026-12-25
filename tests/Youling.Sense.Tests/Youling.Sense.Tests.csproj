@@ -18,5 +18,6 @@
     <ProjectReference Include="..\..\src\Youling.Contracts\Youling.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Youling.Guard\Youling.Guard.csproj" />
     <ProjectReference Include="..\..\src\Youling.Gateway\Youling.Gateway.csproj" />
+    <ProjectReference Include="..\..\src\Youling.Application\Youling.Application.csproj" />
   </ItemGroup>
 </Project>

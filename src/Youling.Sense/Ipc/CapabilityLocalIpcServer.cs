@@ -148,6 +148,7 @@ public sealed class CapabilityLocalIpcServer(
             CapabilityEmergencyStopRequest emergency => await _coordinator
                 .EmergencyStopAsync(emergency, CancellationToken.None)
                 .ConfigureAwait(false),
+            CapabilityStopRequest stop => await _coordinator.HandleAsync(stop, CancellationToken.None).ConfigureAwait(false),
             CapabilityLeaseRevoke revoke => await _coordinator
                 .HandleAsync(revoke, CancellationToken.None)
                 .ConfigureAwait(false),

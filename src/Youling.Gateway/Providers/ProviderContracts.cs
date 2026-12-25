@@ -12,7 +12,8 @@ public sealed record ProviderInvocation(
     GatewayTaskKind Task,
     string OutputContract,
     int MaxOutputCharacters,
-    IReadOnlyList<GatewayInputPart> Input);
+    IReadOnlyList<GatewayInputPart> Input,
+    string? CompanionName = null);
 
 public enum ProviderChunkKind
 {

@@ -4,6 +4,12 @@ on:
   pull_request:
     paths:
       - "src/Youling.Contracts/**"
+      - "src/Youling.Application/**"
+      - "src/Youling.Safety/**"
+      - "src/Youling.Ipc/**"
+      - "src/Youling.Desktop/**"
+      - "tests/Youling.Tests/**"
+      - "tests/Youling.Desktop.Smoke/**"
       - "src/Youling.Gateway/**"
       - "src/Youling.Guard/**"
       - "src/Youling.Infrastructure.Windows/**"
@@ -15,6 +21,12 @@ on:
     branches: [main]
     paths:
       - "src/Youling.Contracts/**"
+      - "src/Youling.Application/**"
+      - "src/Youling.Safety/**"
+      - "src/Youling.Ipc/**"
+      - "src/Youling.Desktop/**"
+      - "tests/Youling.Tests/**"
+      - "tests/Youling.Desktop.Smoke/**"
       - "src/Youling.Gateway/**"
       - "src/Youling.Guard/**"
       - "src/Youling.Infrastructure.Windows/**"
@@ -36,8 +48,8 @@ jobs:
         with:
           dotnet-version: "10.0.405"
       - name: Restore backend tests
-        run: dotnet restore .\tests\Youling.Sense.Tests\Youling.Sense.Tests.csproj
+        run: dotnet restore Youling.slnx
       - name: Run backend and privacy regressions
-        run: dotnet test .\tests\Youling.Sense.Tests\Youling.Sense.Tests.csproj --configuration Release --no-restore --logger "trx;LogFileName=backend-results.trx"
-      - name: Build gateway
-        run: dotnet build .\src\Youling.Gateway\Youling.Gateway.csproj --configuration Release --no-restore
+        run: dotnet test Youling.slnx --configuration Release --no-restore --logger trx
+      - name: Build desktop and services
+        run: dotnet build Youling.slnx --configuration Release --no-restore
