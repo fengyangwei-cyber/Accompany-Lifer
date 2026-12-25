@@ -1,0 +1,46 @@
+# Build output
+bin/
+obj/
+artifacts/
+TestResults/
+*.binlog
+
+# IDE and user state
+.vs/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.user
+*.suo
+
+# .NET
+*.nupkg
+*.snupkg
+project.lock.json
+
+# Web
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Local runtime data and secrets
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+secrets/
+local-data/
+logs/
+dumps/
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local tooling
+.tools/
+

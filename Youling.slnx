@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Youling.Application/Youling.Application.csproj" />
+    <Project Path="src/Youling.Contracts/Youling.Contracts.csproj" />
+    <Project Path="src/Youling.Desktop/Youling.Desktop.csproj" />
+    <Project Path="src/Youling.Domain/Youling.Domain.csproj" />
+    <Project Path="src/Youling.Guard/Youling.Guard.csproj" />
+    <Project Path="src/Youling.Gateway/Youling.Gateway.csproj" />
+    <Project Path="src/Youling.Infrastructure.Windows/Youling.Infrastructure.Windows.csproj" />
+    <Project Path="src/Youling.Renderer/Youling.Renderer.csproj" />
+    <Project Path="src/Youling.Sense/Youling.Sense.csproj" />
+  </Folder>
+</Solution>
+

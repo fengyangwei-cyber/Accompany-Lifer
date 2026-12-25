@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Youling.Desktop</RootNamespace>
+    <AssemblyName>Youling.Desktop</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Youling.Application\Youling.Application.csproj" />
+    <ProjectReference Include="..\Youling.Contracts\Youling.Contracts.csproj" />
+    <ProjectReference Include="..\Youling.Domain\Youling.Domain.csproj" />
+    <ProjectReference Include="..\Youling.Renderer\Youling.Renderer.csproj" />
+  </ItemGroup>
+</Project>
+
