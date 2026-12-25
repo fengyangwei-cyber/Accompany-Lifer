@@ -1,12 +1,9 @@
-var builder = WebApplication.CreateBuilder(args);
-var app = builder.Build();
+using Youling.Gateway.Host;
 
-app.MapGet("/health", () => Results.Ok(new
-{
-    service = "youling-gateway",
-    status = "scaffold",
-    modelRouting = "not-configured"
-}));
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddYoulingGateway(builder.Configuration);
+var app = builder.Build();
+app.MapYoulingGateway();
 
 app.Run();
 
