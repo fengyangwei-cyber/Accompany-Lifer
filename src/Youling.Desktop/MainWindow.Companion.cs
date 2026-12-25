@@ -8,6 +8,7 @@ using Youling.Application.Control;
 using Youling.Application.Expressions;
 using Youling.Application.Life;
 using Youling.Desktop.Integration;
+using Youling.Infrastructure.Windows.Cloud;
 using Youling.Infrastructure.Windows.Ipc;
 using WpfColor = System.Windows.Media.Color;
 using Brush = System.Windows.Media.SolidColorBrush;
@@ -18,7 +19,7 @@ namespace Youling.Desktop;
 public partial class MainWindow
 {
     private readonly CompanionSchedule _schedule = new(new SystemClock());
-    private readonly DialogueClient? _dialogue = DialogueClient.FromEnvironment();
+    private readonly DialogueClient? _dialogue = DialogueClient.FromEnvironment(new DpapiConversationContextStore());
     private CompanionPreferences _preferences = CompanionPreferences.Load();
     private readonly DispatcherTimer _frames = new(DispatcherPriority.Background)
         { Interval = TimeSpan.FromMilliseconds(80) };
@@ -160,7 +161,7 @@ public partial class MainWindow
         History.Children.Clear();
         Message.Clear();
         _safety = false;
-        ShowReply("重新开始", "本次聊天和模型上下文已清空。", false);
+        ShowReply("重新开始", "当前聊天、工作记忆和本机加密保存的对话要点已清空。长期记忆册不受影响。", false);
         UpdateControlStatus();
         Message.Focus();
     }

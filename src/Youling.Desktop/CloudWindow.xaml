@@ -10,14 +10,14 @@
   <Border Background="White" CornerRadius="16" Padding="18">
    <StackPanel>
     <CheckBox x:Name="Enable" Content="使用 DeepSeek 处理主动发送的对话" FontWeight="Bold"/>
-    <TextBlock Text="会发送伙伴名字、当前提问和最近三轮上下文。单张图片需另行预览确认。关闭后保留基础动作和控制。" TextWrapping="Wrap" LineHeight="21" Foreground="#55746B" Margin="0,8,0,12"/>
+    <TextBlock Text="会发送伙伴名字、当前提问、最近对话原话和经过限额筛选的较早自述要点。单张图片需另行预览确认。关闭后保留基础动作和控制。" TextWrapping="Wrap" LineHeight="21" Foreground="#55746B" Margin="0,8,0,12"/>
     <TextBlock x:Name="KeyLabel" Text="API Key"/>
     <PasswordBox x:Name="Secret" MaxLength="256" Padding="9" Margin="0,6" AutomationProperties.Name="DeepSeek API Key"/>
     <TextBlock Text="由 Windows 当前账户加密保存，不会写入项目。" FontSize="12" Foreground="#55746B"/>
     <CheckBox x:Name="Speech" Margin="0,16,0,0" Content="允许使用 DeepSeek 云端语音识别与朗读" FontWeight="SemiBold"/>
     <TextBlock Text="听写会把这一个短句的音频发送给 DeepSeek 转写；朗读会把回复文字发送给 DeepSeek 合成。共用当前 API Key 和次数上限。" TextWrapping="Wrap" LineHeight="19" FontSize="12" Foreground="#55746B" Margin="0,5,0,0"/>
     <CheckBox x:Name="Voice" Margin="0,12,0,0" Content="连续对话时自动发送已转写的文字给 DeepSeek"/>
-    <CheckBox x:Name="Memory" Margin="0,10,0,0" Content="允许附带相关的普通记忆（最多两条）"/>
+    <CheckBox x:Name="Memory" Margin="0,10,0,0" Content="允许在本机加密保存对话自述要点，并附带相关普通记忆（最多两条）"/>
    </StackPanel>
   </Border>
   <Border Background="White" CornerRadius="16" Padding="18" Margin="0,12,0,0">

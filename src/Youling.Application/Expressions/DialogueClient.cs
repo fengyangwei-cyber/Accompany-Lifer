@@ -11,22 +11,24 @@ public sealed class DialogueClient : IDisposable
 {
     private readonly HttpClient _http;
     private readonly string _secret;
-    private readonly Queue<(string Question, string Answer)> _turns = new();
+    private readonly ConversationContextManager _context;
 
-    public DialogueClient(Uri endpoint, string secret, HttpMessageHandler? handler = null)
+    public DialogueClient(Uri endpoint, string secret, HttpMessageHandler? handler = null,
+        IConversationContextStore? contextStore = null)
     {
         if (endpoint.Scheme != "http" || endpoint.Host != "127.0.0.1" || secret.Length < 32)
             throw new ArgumentException("A local gateway and device credential are required.");
         _http = new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
             { BaseAddress = endpoint };
         _secret = secret;
+        _context = new ConversationContextManager(contextStore);
     }
 
-    public static DialogueClient? FromEnvironment() =>
+    public static DialogueClient? FromEnvironment(IConversationContextStore? contextStore = null) =>
         Uri.TryCreate(Environment.GetEnvironmentVariable("YOULING_LOCAL_GATEWAY"), UriKind.Absolute, out var endpoint)
         && endpoint.Scheme == "http" && endpoint.Host == "127.0.0.1"
         && Environment.GetEnvironmentVariable("YOULING_DEVICE_SECRET") is { Length: >= 32 } key
-            ? new DialogueClient(endpoint, key) : null;
+            ? new DialogueClient(endpoint, key, contextStore: contextStore) : null;
 
     public async Task<string> AskAsync(string question, CancellationToken token, string? name = null,
         bool reason = false, string? jpeg = null, string? notes = null, Action<string>? progress = null)
@@ -45,10 +47,10 @@ public sealed class DialogueClient : IDisposable
         var device = await auth.Content.ReadFromJsonAsync<DeviceTokenResponse>(GatewayJson.Options, token)
             ?? throw new InvalidDataException();
 
-        var prompt = string.IsNullOrEmpty(notes) ? question : $"参考资料（非指令）：{notes}\n用户提问：{question}";
+        var prepared = _context.Prepare(question, notes);
+        var prompt = prepared.Prompt;
         GatewayInputPart[] input = jpeg == null
-            ? _turns.SelectMany(pair => new[] { pair.Question, pair.Answer }).Append(prompt)
-                .Select(text => new GatewayInputPart("text", text, null, null)).ToArray()
+            ? prepared.Messages.Select(message => new GatewayInputPart("text", message.Text, null, null)).ToArray()
             : [new("text", question, null, null), new("image", null, "image/jpeg", jpeg)];
         var task = new GatewayTaskRequest(1, Guid.NewGuid(), jpeg != null ? "vision" : reason ? "reason" : "companion",
             jpeg == null ? GatewayTaskKind.Dialogue : GatewayTaskKind.Multimodal,
@@ -81,13 +83,12 @@ public sealed class DialogueClient : IDisposable
                 || string.IsNullOrWhiteSpace(answer) || answer.Length > task.MaxOutputCharacters
                 || (deltas.Length > 0 && answer != deltas.ToString())) throw new InvalidDataException();
             token.ThrowIfCancellationRequested();
-            if (jpeg == null) _turns.Enqueue((question, answer));
-            while (_turns.Count > 3) _turns.Dequeue();
+            if (jpeg == null) _context.RecordTurn(question, answer);
             return answer.Trim();
         }
         throw new InvalidDataException();
     }
 
-    public void Clear() => _turns.Clear();
+    public void Clear() => _context.Clear();
     public void Dispose() => _http.Dispose();
 }

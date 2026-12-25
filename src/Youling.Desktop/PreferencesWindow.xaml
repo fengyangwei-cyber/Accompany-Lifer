@@ -19,7 +19,7 @@
       </StackPanel>
      </Grid>
      <CheckBox x:Name="Model" Content="启用 DeepSeek 对话" Margin="0,16,0,4"/>
-     <TextBlock Text="模型参考最近三轮对话。关闭后仅保留基础动作和控制。" FontSize="12" Foreground="#60776F"/>
+     <TextBlock Text="每次最多参考最近 6 轮原话、4–6 条较早自述要点和 2 条相关长期记忆；总长度固定封顶。关闭后仅保留基础动作和控制。" FontSize="12" TextWrapping="Wrap" Foreground="#60776F"/>
      <DockPanel Margin="0,14,0,0">
       <TextBlock Text="主动陪伴" VerticalAlignment="Center" Width="104"/>
       <ComboBox x:Name="Interval" Padding="7">

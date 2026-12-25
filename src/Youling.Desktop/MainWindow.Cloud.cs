@@ -39,7 +39,6 @@ public partial class MainWindow
         Interrupt();
         new CloudWindow { Owner = this }.ShowDialog();
         _cloud = CloudPreferences.Load();
-        _dialogue?.Clear();
         UpdateActions();
         Feedback.Text = CloudReady ? "已选择 DeepSeek，发送新消息时会连接云端。" : "云端未启用，请检查密钥和 AI 对话设置。";
     }
@@ -55,9 +54,7 @@ public partial class MainWindow
         {
             var service = new CompanionMemoryService(new SqliteMemoryStore(path));
             var records = await service.BuildPromptContextAsync(MemoryJournalWindow.LocalPetId, DateTimeOffset.UtcNow, 48, token);
-            var matches = records.Where(x => x.Sensitivity == MemorySensitivity.Ordinary &&
-                x.Title.Length >= 2 && message.Contains(x.Title, StringComparison.OrdinalIgnoreCase))
-                .Take(2).Select(x => x.Title + " · " + x.Content[..Math.Min(180, x.Content.Length)]);
+            var matches = MemoryPromptSelector.Select(records, message);
             return string.Join(" / ", matches.Prepend(identity).Where(s => !string.IsNullOrWhiteSpace(s)));
         }
         catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)

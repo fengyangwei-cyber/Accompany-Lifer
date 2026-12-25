@@ -160,6 +160,38 @@ public sealed class B6GatewayHttpTests
         await Assert.ThrowsAsync<InvalidDataException>(() => client.AskAsync("断流", default));
     }
 
+    [Fact]
+    public async Task DesktopDialogueRecallsEarlierSelfDisclosureWithinFixedContextBudget()
+    {
+        var config = CreateConfiguration().ToDictionary(
+            item => item.Key.Replace("device-1", "desktop", StringComparison.Ordinal), item => item.Value);
+        config["Gateway:Runtime:Routes:0:Route"] = "companion";
+        config["Gateway:Runtime:Routes:0:AdapterId"] = "deepseek";
+        config["Gateway:Runtime:MaximumRequestsPerMinutePerDevice"] = "40";
+        config["Gateway:Runtime:MaximumOutputUnitsPerMinutePerDevice"] = "200";
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Configuration.AddInMemoryCollection(config);
+        var handler = new ModelStub();
+        using var adapter = new DeepSeekAdapter(handler, () => (new CloudPreferences(true), "fake"), TemporaryUsage());
+        builder.Services.AddSingleton<IModelProviderAdapter>(adapter);
+        builder.Services.AddYoulingGateway(builder.Configuration);
+        await using var app = builder.Build();
+        app.MapYoulingGateway();
+        await app.StartAsync();
+        var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+        using var client = new Youling.Application.Expressions.DialogueClient(new Uri(address), DeviceSecret);
+        await client.AskAsync("我这么晚没睡是在开发一个桌面应用", default);
+        for (var index = 0; index < 8; index++)
+            await client.AskAsync($"普通话题 {index}", default);
+
+        await client.AskAsync("你困不困？", default);
+
+        Assert.Contains(handler.Messages, message => message.Role == "user" &&
+            message.Text.Contains("这么晚没睡是在开发", StringComparison.Ordinal));
+        Assert.InRange(handler.Messages.Count, 2, 1 + 2 * 6 + 1);
+    }
+
     private static string TemporaryUsage() => Path.Combine(Path.GetTempPath(), "YoulingTests", Guid.NewGuid().ToString("N"));
 
     [Fact]
