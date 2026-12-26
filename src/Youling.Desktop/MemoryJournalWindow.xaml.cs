@@ -151,7 +151,7 @@ public partial class MemoryJournalWindow : Window
     {
         if (_preview is null || string.IsNullOrWhiteSpace(DiaryBox.Text))
         {
-            WpfMessageBox.Show(this, "请填写日记正文。", "有灵");
+            WpfMessageBox.Show(this, "请填写日记正文。", "鲸鲸在场");
             return;
         }
         SaveButton.IsEnabled = false;
@@ -217,7 +217,7 @@ public partial class MemoryJournalWindow : Window
     {
         if (!string.IsNullOrWhiteSpace(ContentBox.Text)) return true;
 
-        WpfMessageBox.Show(this, "先随意写下一句话就好。", "有灵");
+        WpfMessageBox.Show(this, "先随意写下一句话就好。", "鲸鲸在场");
         return false;
     }
 

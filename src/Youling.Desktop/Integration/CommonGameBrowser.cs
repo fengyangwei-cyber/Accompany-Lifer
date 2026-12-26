@@ -49,7 +49,17 @@ internal sealed class CommonGameBrowser : IAsyncDisposable
         };
     }
 
+    // 轮询、主动询问和确认点击共用一个 CDP 连接，每次只允许一组请求与响应。
+    private readonly SemaphoreSlim _io = new(1, 1);
+
     public async Task<CommonStorySnapshot?> ReadAsync(CancellationToken token)
+    {
+        await _io.WaitAsync(token);
+        try { return await ReadCoreAsync(token); }
+        finally { _io.Release(); }
+    }
+
+    private async Task<CommonStorySnapshot?> ReadCoreAsync(CancellationToken token)
     {
         if (!await EnsureSocketAsync(token)) return null;
         var result = await EvaluateAsync(ProjectionScript, token);
@@ -62,6 +72,13 @@ internal sealed class CommonGameBrowser : IAsyncDisposable
     /// 只点击当前界面中文字完全一致且唯一的选项。文字变了、重复了或选项已消失时拒绝。
     /// </summary>
     public async Task<bool> SelectAsync(CommonStorySnapshot snapshot, string choiceId, CancellationToken token)
+    {
+        await _io.WaitAsync(token);
+        try { return await SelectCoreAsync(snapshot, choiceId, token); }
+        finally { _io.Release(); }
+    }
+
+    private async Task<bool> SelectCoreAsync(CommonStorySnapshot snapshot, string choiceId, CancellationToken token)
     {
         var choice = snapshot.Choices.FirstOrDefault(item => item.Id == choiceId);
         if (choice == null || string.IsNullOrWhiteSpace(choice.Text) || !await EnsureSocketAsync(token)) return false;
@@ -78,6 +95,7 @@ internal sealed class CommonGameBrowser : IAsyncDisposable
               const clean = value => (value ?? '').replace(/\s+/g, ' ').trim();
               const expected = {{expected}};
               const player = document.querySelector('.scene-player');
+              if (!player || player.dataset.readingPaused === 'true' || document.querySelector('[aria-modal="true"]')) return false;
               const buttons = Array.from(document.querySelectorAll('.choice-option'));
               const labels = buttons.map(button =>
                 clean(button.querySelector('.choice-option__text')?.innerText));
@@ -88,7 +106,8 @@ internal sealed class CommonGameBrowser : IAsyncDisposable
                   labels.length !== expected.labels.length ||
                   labels.some((label, index) => label !== clean(expected.labels[index]))) return false;
               const index = expected.labels.findIndex(label => clean(label) === clean(expected.choice));
-              if (index < 0 || labels[index] !== clean(expected.choice)) return false;
+              if (index < 0 || labels[index] !== clean(expected.choice) || buttons[index].disabled ||
+                  !buttons[index].getClientRects().length || labels.filter(label => label === labels[index]).length !== 1) return false;
               buttons[index].click();
               return true;
             })()
@@ -100,6 +119,8 @@ internal sealed class CommonGameBrowser : IAsyncDisposable
     private async Task<JsonElement> EvaluateAsync(string expression, CancellationToken token)
     {
         if (_socket is not { State: WebSocketState.Open } socket) throw new IOException("游戏页面连接已关闭。");
+        // 同一标签页可能已经跳往其他站点。每次读取、点击都在页面内再次核对来源。
+        expression = $"location.origin === {JsonSerializer.Serialize(_options.AllowedOrigin)} ? ({expression}) : null";
         var id = Interlocked.Increment(ref _nextId);
         var request = JsonSerializer.SerializeToUtf8Bytes(new
         {
@@ -188,8 +209,13 @@ internal sealed class CommonGameBrowser : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await ResetSocketAsync();
-        _http.Dispose();
+        await _io.WaitAsync();
+        try
+        {
+            await ResetSocketAsync();
+            _http.Dispose();
+        }
+        finally { _io.Release(); }
     }
 
     private const string ProjectionScript = """
@@ -197,6 +223,14 @@ internal sealed class CommonGameBrowser : IAsyncDisposable
           const clean = value => (value ?? '').replace(/\s+/g, ' ').trim();
           const text = (root, selector) => clean(root?.querySelector(selector)?.innerText);
           const player = document.querySelector('.scene-player');
+          if (player?.dataset.readingPaused === 'true' || document.querySelector('[aria-modal="true"], .dialogue-box[data-typing="true"]')) return null;
+          const ending = document.querySelector('.ending-card');
+          if (ending) return {
+            route: location.pathname, surface: 'Ending', chapter: text(ending, '.ending-card__title'),
+            location: '', layer: '', speaker: '', direction: '',
+            text: [text(ending, '.ending-card__closing'), text(ending, '.ending-card__text')].join(' '),
+            prompt: '', hint: text(ending, '.desk-note'), choices: []
+          };
           const titlePage = document.querySelector('.title-page, .title-screen');
           if (!player) {
             if (!titlePage) return null;

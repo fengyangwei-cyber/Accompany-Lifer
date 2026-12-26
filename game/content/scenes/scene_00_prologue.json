@@ -56,6 +56,30 @@
       "speaker": "主理人",
       "text": "我在这条街上开了间修复店。街坊们都叫我主理人。",
       "direction": "把最后一把锉刀收进抽屉",
+      "next": "scene_00_prologue.shop_desk"
+    },
+    {
+      "id": "scene_00_prologue.shop_desk",
+      "type": "dialogue",
+      "speaker": "鲸鲸",
+      "direction": "从电脑屏幕边探出头，把登记簿推过来",
+      "text": "主理人，今天的落款又只写了你自己。",
+      "next": "scene_00_prologue.shop_desk_desk"
+    },
+    {
+      "id": "scene_00_prologue.shop_desk_desk",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "direction": "在旁边补上一行小字",
+      "text": "还有我的小助手，鲸鲸。白天陪我守着电脑桌面，晚上跟我一起听旧物说话。",
+      "next": "scene_00_prologue.shop_desk_desk_desk"
+    },
+    {
+      "id": "scene_00_prologue.shop_desk_desk_desk",
+      "type": "dialogue",
+      "speaker": "鲸鲸",
+      "direction": "把小板凳挪近了些",
+      "text": "这还差不多。今晚我来记，你慢慢听。",
       "next": "scene_00_prologue.hours"
     },
     {

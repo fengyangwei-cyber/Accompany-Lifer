@@ -402,7 +402,7 @@ internal partial class HatchWindow : Window
 
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
-        if (WpfMessageBox.Show(this,"移除当前物灵图片与故事，恢复布偶？记忆和日记保留。","有灵",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        if (WpfMessageBox.Show(this,"移除当前物灵图片与故事，恢复布偶？记忆和日记保留。","鲸鲸在场",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try { SpiritAsset.Reset(); DialogResult = true; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Status.Text = "无法移除，请检查存储权限。"; }
     }
@@ -433,7 +433,7 @@ internal partial class HatchWindow : Window
         { Status.Text = "名字可用中文、字母和数字，最多 10 个字。"; return; }
         if (_existing && (_artMode || _photo != null || _archetypePng != null ||
             (_modelMode && !string.IsNullOrEmpty(_modelFile))) &&
-            WpfMessageBox.Show(this,"替换当前外观和故事？现有记忆和日记仍会保留。","有灵",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            WpfMessageBox.Show(this,"替换当前外观和故事？现有记忆和日记仍会保留。","鲸鲸在场",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try
         {
             var voice = _ideaMode && _archetypePng != null && _selectedArchetype != null

@@ -16,6 +16,14 @@
       "type": "narration",
       "variant": "stage",
       "text": "主伞骨已经校直。主理人从抽屉里取出一卷新护套，又把老林缠过的铁丝放在旁边。",
+      "next": "scene_05_recommit.open_stage_desk"
+    },
+    {
+      "id": "scene_05_recommit.open_stage_desk",
+      "type": "dialogue",
+      "speaker": "鲸鲸",
+      "direction": "把新护套和旧铁丝摆到你手边",
+      "text": "主理人，咱们把伞修好了，这些旧痕呢？",
       "next": "scene_05_recommit.choice_repair_style"
     },
     {
@@ -63,6 +71,14 @@
       "type": "narration",
       "variant": "stage",
       "text": "主骨处留下一道细细的加固痕迹，清晰可见。",
+      "next": "scene_05_recommit.repair_kept_desk"
+    },
+    {
+      "id": "scene_05_recommit.repair_kept_desk",
+      "type": "dialogue",
+      "speaker": "鲸鲸",
+      "direction": "沿着修补的地方数了一遍",
+      "text": "一、二……七。嗯，他动过手的地方，都还摸得到。",
       "next": "scene_05_recommit.aqing_reposition"
     },
     {
@@ -70,6 +86,14 @@
       "type": "narration",
       "variant": "stage",
       "text": "主骨处被完全翻新，看不出修补过的痕迹。",
+      "next": "scene_05_recommit.repair_fresh_desk"
+    },
+    {
+      "id": "scene_05_recommit.repair_fresh_desk",
+      "type": "dialogue",
+      "speaker": "鲸鲸",
+      "direction": "把换下的铁丝收进纸袋",
+      "text": "新伞骨真直。旧铁丝我替她留着，哪天想看了，还能拿出来。",
       "next": "scene_05_recommit.aqing_reposition"
     },
     {

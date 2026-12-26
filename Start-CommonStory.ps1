@@ -1,6 +1,5 @@
-param(
-    [Parameter(Mandatory = $true)]
-    [string]$GameDirectory,
+﻿param(
+    [string]$GameDirectory = (Join-Path $PSScriptRoot 'game'),
     [int]$GamePort = 5173,
     [int]$DebugPort = 9333,
     [switch]$Build
@@ -32,6 +31,10 @@ function Test-Http([string]$Url) {
 try {
     if (!(Test-Http $gameUrl)) {
         $npm = (Get-Command npm.cmd -ErrorAction Stop).Source
+        if (!(Test-Path -LiteralPath (Join-Path $gameRoot 'node_modules/.bin/vite.cmd'))) {
+            & $npm --prefix $gameRoot ci --no-audit --no-fund
+            if ($LASTEXITCODE -ne 0) { throw "游戏依赖安装失败，请检查 npm 网络后重试。" }
+        }
         Write-Host "正在准备故事页面 $gameUrl …"
         $vite = Start-Process -FilePath $npm -WorkingDirectory $gameRoot -WindowStyle Hidden -PassThru `
             -ArgumentList @('run', 'dev', '--', '--host', '127.0.0.1', '--port', "$GamePort", '--strictPort')
@@ -45,6 +48,12 @@ try {
         if (!$ready) { throw "游戏开发服务未能在 $gameUrl 启动。请先在游戏仓库执行 npm install。" }
     }
 
+    if (!$PSBoundParameters.ContainsKey('GameDirectory')) {
+        $index = Invoke-WebRequest -Uri $gameUrl -UseBasicParsing -TimeoutSec 5
+        if ($index.Content -notmatch 'jingjing-present') {
+            throw "端口 $GamePort 正在运行其他页面。请关闭旧版游戏服务，或使用 -GamePort 5174。"
+        }
+    }
     if (!(Test-Http "$debugUrl/json/version")) {
         $edgeCandidates = @(
             (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'),
@@ -77,7 +86,7 @@ try {
 
     $env:YOULING_COMMON_GAME_CDP = $debugUrl
     $env:YOULING_COMMON_GAME_URL = $gameUrl
-    Write-Host "共同故事入口已配置。进入有灵后，右键桌宠选择“共同故事”，或说“和我一起玩正在打开的故事”。"
+    Write-Host "共同故事入口已配置。进入《鲸鲸在场》后，右键桌宠选择“共同故事”，或说“和我一起玩正在打开的故事”。"
     & (Join-Path $PSScriptRoot 'Start-Youling.ps1') -Build:$Build
 } finally {
     if ($startedVite -and $vite -and !$vite.HasExited) {

@@ -111,7 +111,7 @@ public partial class MainWindow : Window
             }
         };
         _petProbe.Show();
-        _nextIdleTheater = Environment.TickCount64 + 10_000;
+        _nextIdleTheater = Environment.TickCount64 + IdleTheaterIntervalMilliseconds;
         PetButton.Content = "收起伙伴";
         ShowMode();
     }

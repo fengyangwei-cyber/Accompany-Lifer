@@ -37,6 +37,11 @@
       "rate": "-4%",
       "pitch": "+12Hz"
     },
+    "鲸鲸": {
+      "voice": "zh-CN-XiaoyiNeural",
+      "rate": "-3%",
+      "pitch": "+5Hz"
+    },
     "门边台灯": {
       "voice": "zh-CN-XiaoxiaoNeural",
       "rate": "-5%",
@@ -133,6 +138,24 @@
       "speaker": "主理人",
       "text_hash": "63d994996b4ab40d",
       "profile_key": "zh-CN-YunjianNeural|-4%|-3Hz"
+    },
+    "scene_00_prologue.shop_desk": {
+      "file": "scene_00_prologue_shop_desk.mp3",
+      "speaker": "鲸鲸",
+      "text_hash": "bde25edfff8d5fd1",
+      "profile_key": "zh-CN-XiaoyiNeural|-3%|+5Hz"
+    },
+    "scene_00_prologue.shop_desk_desk": {
+      "file": "scene_00_prologue_shop_desk_desk.mp3",
+      "speaker": "主理人",
+      "text_hash": "ebeb695a7cf76f39",
+      "profile_key": "zh-CN-YunjianNeural|-4%|-3Hz"
+    },
+    "scene_00_prologue.shop_desk_desk_desk": {
+      "file": "scene_00_prologue_shop_desk_desk_desk.mp3",
+      "speaker": "鲸鲸",
+      "text_hash": "d90ed68bad3c7b5b",
+      "profile_key": "zh-CN-XiaoyiNeural|-3%|+5Hz"
     },
     "scene_00_prologue.steward_first": {
       "file": "scene_00_prologue_steward_first.mp3",
@@ -1268,11 +1291,29 @@
       "text_hash": "5e4e59d602b6bc63",
       "profile_key": "zh-CN-YunxiNeural|-2%|+3Hz"
     },
+    "scene_05_recommit.open_stage_desk": {
+      "file": "scene_05_recommit_open_stage_desk.mp3",
+      "speaker": "鲸鲸",
+      "text_hash": "249c09e153071209",
+      "profile_key": "zh-CN-XiaoyiNeural|-3%|+5Hz"
+    },
     "scene_05_recommit.ordinary": {
       "file": "scene_05_recommit_ordinary.mp3",
       "speaker": "阿倾",
       "text_hash": "6d413c1b2329330b",
       "profile_key": "zh-CN-YunxiNeural|-2%|+3Hz"
+    },
+    "scene_05_recommit.repair_fresh_desk": {
+      "file": "scene_05_recommit_repair_fresh_desk.mp3",
+      "speaker": "鲸鲸",
+      "text_hash": "de5c7f7e803b0508",
+      "profile_key": "zh-CN-XiaoyiNeural|-3%|+5Hz"
+    },
+    "scene_05_recommit.repair_kept_desk": {
+      "file": "scene_05_recommit_repair_kept_desk.mp3",
+      "speaker": "鲸鲸",
+      "text_hash": "b28090313316ab97",
+      "profile_key": "zh-CN-XiaoyiNeural|-3%|+5Hz"
     },
     "scene_05_recommit.return": {
       "file": "scene_05_recommit_return.mp3",

@@ -36,8 +36,10 @@ public partial class MainWindow
         }
         if (CommonStoryIntent.IsStop(text))
         {
+            var stopped = _commonStorySnapshot?.Surface == CommonStorySurface.Ending
+                ? "事务所的灯关好了。我回到你的桌面啦。刚才说的那件旧东西，你想从哪儿讲起？"
+                : "登记簿合上啦。我在桌面陪着你，想回事务所时再叫我。";
             StopCommonStory();
-            const string stopped = "好，这次共同故事先收在这里。游戏还留着，想继续时再叫我。";
             ShowReply(_preferences.Name, stopped);
             SpeakCompanionReply(stopped, live);
             return true;
@@ -67,15 +69,15 @@ public partial class MainWindow
         if (options == null)
         {
             ShowReply(_preferences.Name,
-                "还没有连接游戏窗口。请从有灵的「Start-CommonStory.ps1」进入共同故事；它会单独打开游戏浏览器，不需要改动游戏代码。",
+                "还没有连接游戏窗口。请从《鲸鲸在场》的「Start-CommonStory.ps1」进入共同故事；它会单独打开游戏浏览器，不需要改动游戏代码。",
                 false);
             return;
         }
         var consent = System.Windows.MessageBox.Show(this,
-            "鲸鲸会作为另一位主理人和你一起看故事：\n\n"
+            "你是万物告白事务所的主理人，鲸鲸是陪你倾听旧物的小助手：\n\n"
             + "• 只读取指定游戏页面此刻已经显示的文字、说话人、动作指示和选项，不截图、不读存档、不看未来分支或隐藏结局。\n"
             + "• 每段只在本机确认文字稳定后处理；有选项时优先理解，普通对白约十八秒最多理解一次，每小时最多二十四次。\n"
-            + "• 当前可见的短段文字会交给 DeepSeek，按现有云端额度计费；原始页面内容不写入桌宠日志。\n"
+            + "• 当前和最近几段已读的文字会交给 DeepSeek，按现有云端额度计费；原始页面内容不写入桌宠日志。\n"
             + "• 它会在值得时接一句或提出建议，不会自行选择。你说“你来选”后仍会看到具体选项和二次确认，确认后它才会点击唯一匹配的选项。\n"
             + "• 随时说“结束共同故事”、点桌宠右键入口或按 Esc 停止。停止后不再读取游戏页面。",
             "和鲸鲸一起进入共同故事？", MessageBoxButton.OKCancel, MessageBoxImage.Information);
@@ -91,7 +93,7 @@ public partial class MainWindow
         _commonStoryLastReply = null;
         _commonStoryEarlier.Clear();
         _commonStoryStatus = "正在寻找已打开的故事页面";
-        ShowReply(_preferences.Name, "好，我在旁边坐下。你只管读、只管选，我会先感受这一刻，再在需要时把想法递给你。", false);
+        ShowReply(_preferences.Name, "主理人，登记簿摊好了。今晚我陪你听旧物说话。拿不定主意时，问我「你怎么看」就好。", false);
         Pose(PetExpression.Caring, PetMotionCue.Settle);
         _ = RunCommonStoryAsync(browser, session);
     }
@@ -139,7 +141,15 @@ public partial class MainWindow
                         await Task.Delay(raw == null ? 900 : 300, session.Token);
                         continue;
                     }
+                    if (_commonStorySnapshot?.StableKey != stable.StableKey)
+                        _commonStoryLastReply = null;
                     _commonStorySnapshot = stable;
+                    RememberVisibleBeat(stable);
+                    if (stable.Speaker == "鲸鲸")
+                    {
+                        await Task.Delay(350, session.Token);
+                        continue;
+                    }
                     var cadence = pacer.Consider(stable, now, requestedByUser: false);
                     if (cadence == CommonStoryCadenceDecision.Evaluate)
                         await ConsiderCommonStoryAsync(stable, "", userRequested: false, session);
@@ -196,6 +206,8 @@ public partial class MainWindow
             var reply = await _commonStoryCompanion.ConsiderAsync(
                 snapshot, _commonStoryEarlier.ToArray(), userRequest, _preferences.Name, session.Token);
             if (session.IsCancellationRequested || _commonStory != session) return;
+            if (_commonStoryBrowser == null ||
+                (await _commonStoryBrowser.ReadAsync(session.Token))?.StableKey != snapshot.StableKey) return;
             _commonStoryLastReply = reply;
             RememberVisibleBeat(snapshot);
             var surface = snapshot.Surface switch
@@ -249,6 +261,11 @@ public partial class MainWindow
                 _commonStorySnapshot = snapshot;
                 reply = await _commonStoryCompanion.ConsiderAsync(
                     snapshot, _commonStoryEarlier.ToArray(), message, _preferences.Name, stop.Token);
+                if ((await browser.ReadAsync(stop.Token))?.StableKey != snapshot.StableKey)
+                {
+                    ShowReply(_preferences.Name, "刚才那一页已经翻过去了。要一起看现在这页吗？", false);
+                    return;
+                }
                 _commonStoryLastReply = reply;
                 RememberVisibleBeat(snapshot);
             }
@@ -323,7 +340,7 @@ public partial class MainWindow
             if (preferred == null)
             {
                 if (_closed || current != _turnId) return;
-                ShowReply(_preferences.Name, "这些选项我心里还没有形成足够清楚的偏向，不想替随便点。你可以再问我更看重哪一种心意。", false);
+                ShowReply(_preferences.Name, "这些选项我心里还没有形成足够清楚的偏向，不想随便替你点。你可以再问我更看重哪一种心意。", false);
                 return;
             }
             if (_closed || current != _turnId || stop.IsCancellationRequested) return;

@@ -36,6 +36,7 @@ VOICE_PROFILES = {
     "站务员": {"voice": "zh-CN-YunyangNeural", "rate": "+2%", "pitch": "-2Hz"},
     "老挂钟": {"voice": "zh-CN-YunjianNeural", "rate": "-16%", "pitch": "-18Hz"},
     "旧茶盏": {"voice": "zh-CN-XiaoyiNeural", "rate": "-4%", "pitch": "+12Hz"},
+    "鲸鲸": {"voice": "zh-CN-XiaoyiNeural", "rate": "-3%", "pitch": "+5Hz"},
     "门边台灯": {"voice": "zh-CN-XiaoxiaoNeural", "rate": "-5%", "pitch": "+8Hz"},
 }
 

@@ -20,7 +20,7 @@ describe('标题、章节 BGM 与角色语音表现', () => {
       }
     }
 
-    expect(dialogueIds).toHaveLength(245)
+    expect(dialogueIds).toHaveLength(251)
     for (const nodeId of dialogueIds) {
       expect(hasVoiceover(nodeId), nodeId).toBe(true)
     }

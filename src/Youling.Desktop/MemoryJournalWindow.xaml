@@ -1,7 +1,7 @@
 <Window x:Class="Youling.Desktop.MemoryJournalWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="有灵 · 记忆与共同日记"
+        Title="鲸鲸在场 · 记忆与共同日记"
         Width="1040" Height="720" MinWidth="820" MinHeight="580"
         WindowStartupLocation="CenterScreen" Background="#F2F5FA"
         FontFamily="Microsoft YaHei UI" Foreground="#202D49" FontSize="14">

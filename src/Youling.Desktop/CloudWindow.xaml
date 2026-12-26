@@ -1,7 +1,7 @@
 <Window x:Class="Youling.Desktop.CloudWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="有灵 · 云端设置" Width="510" SizeToContent="Height" MaxHeight="695"
+ Title="鲸鲸在场 · 云端设置" Width="510" SizeToContent="Height" MaxHeight="695"
  WindowStartupLocation="CenterScreen" Background="#F2F5FA" Foreground="#202D49" FontFamily="Microsoft YaHei UI" FontSize="14">
  <ScrollViewer VerticalScrollBarVisibility="Auto">
  <StackPanel Margin="24">

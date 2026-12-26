@@ -78,7 +78,7 @@ function formatSavedAt(iso: string | null) {
 
     <section class="title-shell">
       <div class="title-hero">
-        <p class="title-hero__case">第一案 · 雨夜营业中</p>
+        <p class="title-hero__case"><span class="jingjing-badge" aria-hidden="true"></span>鲸鲸在场 · 第一案 · 雨夜营业中</p>
         <h1 class="title-hero__name">
           <span>万物告白</span>
           <span>事务所</span>
@@ -91,7 +91,7 @@ function formatSavedAt(iso: string | null) {
             剩下的，旧物替他们记得。
           </p>
           <p class="title-hero__premise-copy">
-            你经营着一间修旧物的店。只有你听得见那些还没说完的话，也负责把散落的记忆重新放回原位。
+            你是这间店的主理人，鲸鲸是你的小助手。入夜，你们一起听旧物说起那些没说出口的「我爱你」。打烊后，鲸鲸回到你的电脑桌面，陪你过自己的日子。
           </p>
         </div>
 

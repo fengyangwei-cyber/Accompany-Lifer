@@ -67,7 +67,7 @@ public partial class MainWindow
     private long _nextIdleTheater;
     private int _idleTheaterIndex;
     private CompanionActionId _lastTheaterAction = CompanionActionId.None;
-    private const long IdleTheaterIntervalMilliseconds = 32_000;
+    private const long IdleTheaterIntervalMilliseconds = 120_000;
     private bool CanComment => !Frozen && !_closed && IsEnabled && _operation == null && !_dictating &&
         _prompt == null && _live == null && !Presenting && Message.Text.Length == 0;
 
@@ -112,10 +112,10 @@ public partial class MainWindow
         var now = Environment.TickCount64;
         if (_nextIdleTheater == 0)
         {
-            _nextIdleTheater = now + 10_000;
+            _nextIdleTheater = now + IdleTheaterIntervalMilliseconds;
             return;
         }
-        if (now < _nextIdleTheater || Frozen || !IsEnabled || _operation != null || _prompt != null ||
+        if (now < _nextIdleTheater || CommonStoryActive || Frozen || !IsEnabled || _operation != null || _prompt != null ||
             _dictating || _live != null || _preview != null || _shared != null || _watch != null ||
             _sceneBusy || _gomoku != null || _dismissAt > now || Presenting || Message.Text.Length > 0 ||
             Message.IsKeyboardFocusWithin || now - _lastAction < 15_000)

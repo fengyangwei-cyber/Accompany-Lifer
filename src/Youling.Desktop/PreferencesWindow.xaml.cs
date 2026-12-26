@@ -31,7 +31,7 @@ internal partial class PreferencesWindow : Window
     {
         if (string.IsNullOrWhiteSpace(Nickname.Text) || !Nickname.Text.Trim().All(char.IsLetterOrDigit))
         {
-            System.Windows.MessageBox.Show(this, "名字可用中文、字母和数字，最多 10 个字。", "有灵");
+            System.Windows.MessageBox.Show(this, "名字可用中文、字母和数字，最多 10 个字。", "鲸鲸在场");
             Nickname.Focus();
             return;
         }
@@ -49,7 +49,7 @@ internal partial class PreferencesWindow : Window
         try { Preferences.Save(); DialogResult = true; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            System.Windows.MessageBox.Show(this, "未能保存设置，请检查本机存储。", "有灵");
+            System.Windows.MessageBox.Show(this, "未能保存设置，请检查本机存储。", "鲸鲸在场");
         }
     }
 }

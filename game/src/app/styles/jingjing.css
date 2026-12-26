@@ -1,0 +1,11 @@
+/* 与桌面渲染器共用同一张三列插画，第八格为日常表情。 */
+.jingjing-badge {
+  display: inline-block;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin: -5px 7px -5px 0;
+  vertical-align: middle;
+  background: url('../../../../src/Youling.Desktop/Assets/jingjing.png') 50% 100% / 300% 300% no-repeat;
+}
+.dialogue-box__speaker .jingjing-badge { margin-right: 0; }

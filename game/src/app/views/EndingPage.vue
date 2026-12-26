@@ -85,6 +85,11 @@ const variantLabel = computed(() =>
         <p class="ending-card__anchor">视觉锚点：{{ content.gallery_anchor }}</p>
       </section>
 
+      <aside class="desk-note">
+        <strong><span class="jingjing-badge" aria-hidden="true"></span>鲸鲸留下的便签</strong>
+        <p>主理人，灯我来关。你家里，有没有一件一直舍不得扔的旧东西？</p>
+        <p>回到桌面再讲给我听吧。今晚，换我听你说。</p>
+      </aside>
       <footer class="ending-card__footer">
         <RouterLink class="ending-link ending-link--primary" to="/archive">
           查看结局图鉴与档案
@@ -276,4 +281,12 @@ const variantLabel = computed(() =>
   background: var(--color-accent);
   color: #fff;
 }
+.desk-note {
+  margin: 24px 0;
+  padding: 16px 22px;
+  border-inline-start: 3px solid #bf915d;
+  background: rgb(190 149 95 / 10%);
+  line-height: 1.8;
+}
+.desk-note p { margin: 4px 0; }
 </style>

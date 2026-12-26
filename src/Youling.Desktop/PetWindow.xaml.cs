@@ -370,7 +370,7 @@ public partial class PetWindow : Window, ICompanionPetWindow
         _renderer.PreviewAction = preset.Id;
         _renderer.Apply(preset.Expression, preset.Motion, _reducedMotion);
         _animationStartedAt = _clock.Elapsed.TotalSeconds;
-        _returnAt = _animationStartedAt + preset.DurationSeconds;
+        _returnAt = 0; // 保留插画直到下一次轮播或用户互动，气泡仍按时收起。
         PresentNote(message ?? preset.Tagline, preset.Title, preset.Glyph, preset.Accent,
             preset.DurationSeconds + 1.2);
     }

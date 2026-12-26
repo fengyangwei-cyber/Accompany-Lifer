@@ -44,7 +44,19 @@ const AQING_ONLY_SCENES = [
 ]
 
 describe('台词声纹回归（去 AI 味 v0.2）', () => {
-  it('全案对白共 245 条，逐条有说话人与文本', async () => {
+  it('鲸鲸按玩家的修法回应后回到原剧情', async () => {
+    const scene = await loadScene('scene_05_recommit')
+    for (const [key, phrase] of [['repair_kept', '摸得到'], ['repair_fresh', '替她留着']]) {
+      const start = scene.nodes.find(n => n.id === scene.id + '.' + key)
+      const line = scene.nodes.find(n => n.id === start?.next)
+      expect(line).toMatchObject({
+        type: 'dialogue', speaker: '鲸鲸', text: expect.stringContaining(phrase),
+        next: scene.id + '.aqing_reposition',
+      })
+    }
+  })
+
+  it('全案对白共 251 条，逐条有说话人与文本', async () => {
     let total = 0
     for (const sceneId of listSceneIds()) {
       const scene = await loadScene(sceneId)
@@ -55,7 +67,7 @@ describe('台词声纹回归（去 AI 味 v0.2）', () => {
         expect(node.text.trim().length, node.id).toBeGreaterThan(0)
       }
     }
-    expect(total).toBe(245)
+    expect(total).toBe(251)
   })
 
   it('阿倾台词不再使用“原来……”顿悟总结句', async () => {

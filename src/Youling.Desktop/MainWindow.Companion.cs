@@ -512,7 +512,7 @@ public partial class MainWindow
                     Youling.Infrastructure.Windows.UiAutomation.WindowsForegroundWindowAccessor.GetForegroundWindowHandle(),
                     Environment.TickCount64);
             PollScene();
-            var busy = _shared != null || _dismissAt > 0 || _safety || _live != null || _sceneBusy || _preview != null || _operation != null || _prompt != null || !IsEnabled ||
+            var busy = CommonStoryActive || _shared != null || _dismissAt > 0 || _safety || _live != null || _sceneBusy || _preview != null || _operation != null || _prompt != null || !IsEnabled ||
                 Message.Text.Length > 0 || Environment.TickCount64 - _lastAction < 10000;
             var focused = _schedule.FocusRemaining != null;
             var moment = await _schedule.TickAsync(_controls.State, busy, _preferences.Interval, _scene);

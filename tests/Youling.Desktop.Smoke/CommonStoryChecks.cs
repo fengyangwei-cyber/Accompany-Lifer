@@ -67,6 +67,9 @@ internal static class CommonStoryChecks
         if (!CommonStoryIntent.IsStart("和我一起玩正在打开的故事") ||
             !CommonStoryIntent.IsOpinionRequest("鲸鲸，你选哪个？") ||
             CommonStoryIntent.IsDelegation("你选哪个？") ||
+            !CommonStoryIntent.IsDelegation("鲸鲸，这次你来选吧！") ||
+            CommonStoryIntent.IsDelegation("你来选？") ||
+            CommonStoryIntent.IsDelegation("不要你来选。") ||
             !CommonStoryIntent.IsDelegation("你来选吧") ||
             !CommonStoryIntent.IsDelegation("这一项交给你决定") ||
             !CommonStoryIntent.IsStop("结束共同故事吧"))

@@ -194,6 +194,7 @@ function handleClick() {
 <template>
   <div
     class="dialogue-box"
+    :data-typing="typing"
     :class="[
       `dialogue-box--${variant}`,
       toneClass,
@@ -217,7 +218,8 @@ function handleClick() {
       class="dialogue-box__speaker"
       :class="speakerClass"
     >
-      <span class="dialogue-box__speaker-dot" aria-hidden="true"></span>
+      <span v-if="node.speaker === '鲸鲸'" class="jingjing-badge" aria-hidden="true"></span>
+      <span v-else class="dialogue-box__speaker-dot" aria-hidden="true"></span>
       <span class="dialogue-box__speaker-name">{{ node.displayName ?? node.speaker }}</span>
     </p>
 

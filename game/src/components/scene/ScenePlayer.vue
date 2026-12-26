@@ -598,6 +598,7 @@ onBeforeUnmount(() => {
   <div
     class="scene-player"
 
+    :data-reading-paused="historyOpen || mobileBookOpen || !!rehearingNode || blackout || (introVisible && !vignette)"
     :data-scene="game.sceneId"
     :data-layer="game.currentLayer"
     :data-vignette="vignette"

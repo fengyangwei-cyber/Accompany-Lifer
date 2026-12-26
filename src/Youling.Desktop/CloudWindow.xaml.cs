@@ -39,7 +39,7 @@ public partial class CloudWindow : Window
 
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
-        if (System.Windows.MessageBox.Show(this, "从这台电脑移除所有云端密钥并关闭云端功能？", "有灵",
+        if (System.Windows.MessageBox.Show(this, "从这台电脑移除所有云端密钥并关闭云端功能？", "鲸鲸在场",
             MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try
         {
