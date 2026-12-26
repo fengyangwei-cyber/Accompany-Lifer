@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Youling.Contracts.Capabilities;
 using Youling.Infrastructure.Windows.Cloud;
 using Youling.Infrastructure.Windows.Audio;
+using Youling.Infrastructure.Windows.Ipc;
 using Youling.Sense.Capabilities;
 
 namespace Youling.Sense.Voice;
@@ -12,9 +13,17 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
     LocalVoiceGate gate, string pipeName, Func<ReadOnlyMemory<byte>, string>? recognize = null,
     Func<ReadOnlyMemory<byte>, CancellationToken, Task<string>>? recognizeAsync = null,
     Func<ReadOnlyMemory<byte>, CancellationToken, Task<string>>? recognizePartialAsync = null,
-    TimeSpan? partialInitialDelay = null, TimeSpan? partialInterval = null)
+    TimeSpan? partialInitialDelay = null, TimeSpan? partialInterval = null,
+    Func<byte[], int, bool>? offlineMatch = null)
 {
     public async Task RunAsync(CancellationToken token)
+    {
+        var recognizer = new Lazy<OfflineWakeRecognizer>();
+        try { await ServeAsync(recognizer, token); }
+        finally { if (recognizer.IsValueCreated) recognizer.Value.Dispose(); }
+    }
+
+    private async Task ServeAsync(Lazy<OfflineWakeRecognizer> recognizer, CancellationToken token)
     {
         while (!token.IsCancellationRequested)
         {
@@ -25,7 +34,7 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
                 await pipe.WaitForConnectionAsync(token);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(55));
-                await RunOnceAsync(pipe, timeout.Token);
+                await RunOnceAsync(pipe, recognizer, timeout.Token);
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException
                 or InvalidOperationException or System.Runtime.InteropServices.COMException or ArgumentException
@@ -36,23 +45,26 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
         }
     }
 
-    private async Task RunOnceAsync(Stream pipe, CancellationToken token)
+    private async Task RunOnceAsync(Stream pipe, Lazy<OfflineWakeRecognizer> recognizer, CancellationToken token)
     {
         var command = new byte[1];
-        if (await pipe.ReadAsync(command, token) != 1 || command[0] is not (1 or 3)) return;
-        string? keyword = null;
-        if (command[0] == 3)
+        if (await pipe.ReadAsync(command, token) != 1 || command[0] is not (1 or 4)) return;
+        var standby = command[0] == 4;
+        Func<byte[], int, bool>? detect = null;
+        if (standby)
         {
-            await pipe.ReadExactlyAsync(command, token);
-            if (command[0] is < 2 or > 60) return;
-            byte[] word = new byte[command[0]];
-            await pipe.ReadExactlyAsync(word, token);
-            keyword = Encoding.UTF8.GetString(word);
-            if (keyword.Length is < 2 or > 16 || !keyword.All(char.IsLetterOrDigit)) return;
+            try { detect = offlineMatch ?? recognizer.Value.Matches; }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or
+                System.Runtime.InteropServices.COMException or NotSupportedException or IOException)
+            {
+                await pipe.WriteAsync("err offline_unavailable\n"u8.ToArray(), token);
+                return;
+            }
         }
         var buffer = new byte[48000 * 2 * 10];
         var length = 0;
         var accepting = true;
+        var overlong = false;
         var capture = new DictationCapturePolicy();
         var utteranceEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void Receive(object? sender, ProcessedAudioFrameEventArgs frame)
@@ -61,6 +73,13 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
             {
                 if (!accepting) return;
                 capture.Observe(frame.Samples.Span);
+                // 安静待命时保留约 250ms 前音，避免每 3.5 秒重开麦克风截断首字。
+                if (standby && !capture.SpeechStarted && length >= 48_000)
+                {
+                    Buffer.BlockCopy(buffer, length - 24_000, buffer, 0, 24_000);
+                    Array.Clear(buffer, 24_000, length - 24_000);
+                    length = 24_000;
+                }
                 foreach (var sample in frame.Samples.Span)
                 {
                     if (length >= buffer.Length) break;
@@ -68,7 +87,8 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
                     buffer[length++] = (byte)pcm;
                     buffer[length++] = (byte)(pcm >> 8);
                 }
-                if (capture.SpeechEnded || capture.InitialSilenceExpired)
+                overlong = standby && length >= 48000 * 2 * 5;
+                if (capture.SpeechEnded || overlong || (!standby && capture.InitialSilenceExpired))
                     utteranceEnded.TrySetResult();
             }
         }
@@ -118,7 +138,8 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
         try
         {
             var now = DateTimeOffset.UtcNow;
-            var lease = new SensorLease(Guid.NewGuid(), CapabilityKind.Microphone, now, now.AddSeconds(4), "single-dictation");
+            var lease = new SensorLease(Guid.NewGuid(), CapabilityKind.Microphone, now, now.AddSeconds(4),
+                standby ? "offline-wake" : "single-dictation");
             var grant = await leases.HandleAsync(new CapabilityLeaseGrant(1, Guid.NewGuid(), now, lease), token);
             if (grant.Result != CapabilityLeaseResult.Accepted) return;
             var activation = gate.OpenPushToTalk();
@@ -126,14 +147,15 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
             try
             {
                 await pipe.WriteAsync("ready\n"u8.ToArray(), token);
-                if (keyword == null && recognizePartialAsync != null)
+                if (!standby && recognizePartialAsync != null)
                 {
                     partialStop = CancellationTokenSource.CreateLinkedTokenSource(token);
                     partialTask = EmitPartialsAsync(partialStop.Token);
                 }
                 using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
                 var end = pipe.ReadAsync(command, stop.Token).AsTask();
-                for (var i = 0; i < 5; i++)
+                var periods = standby ? 20 : 5;
+                for (var i = 0; i < periods; i++)
                 {
                     var completed = await Task.WhenAny(end, utteranceEnded.Task, Task.Delay(2000, token));
                     if (completed == end)
@@ -142,7 +164,7 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
                         break;
                     }
                     token.ThrowIfCancellationRequested();
-                    if (i == 4 || completed == utteranceEnded.Task)
+                    if (i == periods - 1 || completed == utteranceEnded.Task)
                     {
                         stop.Cancel();
                         try { await end; } catch (OperationCanceledException) { }
@@ -176,7 +198,11 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
             lock (buffer) usableSpeech = capture.HasUsableSpeech;
             var audio = buffer.AsMemory(0, length);
             var text = "";
-            if (length >= 9_600 && (usableSpeech || recognize != null))
+            if (standby)
+            {
+                if (usableSpeech && !overlong && detect!(buffer, length)) text = DictationClient.OfflinePhrase;
+            }
+            else if (length >= 9_600 && (usableSpeech || recognize != null))
             {
                 try
                 {
@@ -185,7 +211,7 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
                         : recognizeAsync != null
                             ? await recognizeAsync(audio, token)
                             : throw new DeepSeekSpeechException("not_configured", "云端语音尚未配置。");
-                    text = keyword == null ? transcript : MatchKeyword(transcript, keyword);
+                    text = transcript;
                 }
                 catch (DeepSeekSpeechException ex)
                 {

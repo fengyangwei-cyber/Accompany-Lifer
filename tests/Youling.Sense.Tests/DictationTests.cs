@@ -11,6 +11,123 @@ namespace Youling.Sense.Tests;
 
 public class DictationTests
 {
+    [Fact]
+    public async Task ChineseDesktopSpeechCanWakeThroughTheActualPipeWhenInstalled()
+    {
+        var zh = System.Globalization.CultureInfo.GetCultureInfo("zh-CN");
+        if (!System.Speech.Recognition.SpeechRecognitionEngine.InstalledRecognizers().Any(r => r.Culture.Equals(zh)))
+            return;
+        using var synth = new System.Speech.Synthesis.SpeechSynthesizer();
+        var voice = synth.GetInstalledVoices(zh).FirstOrDefault(v => v.Enabled);
+        if (voice == null) return;
+        synth.SelectVoice(voice.VoiceInfo.Name);
+        using var audio = new Audio();
+        var mic = new FakeCaptureAdapter(CapabilityKind.Microphone);
+        await using var leases = new CapabilityLeaseCoordinator([mic], new SystemSenseClock());
+        await leases.InitializeAsync();
+        var name = CapabilityPipeNames.CreateCurrentUserCapabilityPipe(Guid.NewGuid().ToString("N"));
+        var server = new DictationServer(leases, audio, new LocalVoiceGate(), name,
+            recognizeAsync: (_, _) => throw new Exception("Standby called ASR."),
+            recognizePartialAsync: (_, _) => throw new Exception("Standby sent captions."));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        var running = server.RunAsync(stop.Token);
+        try
+        {
+            foreach (var phrase in new[] { "今天吃什么", "再买基金", "在吗鲸鲸" })
+            {
+                using var pcm = new MemoryStream();
+                synth.SetOutputToAudioStream(pcm, new System.Speech.AudioFormat.SpeechAudioFormatInfo(48000,
+                    System.Speech.AudioFormat.AudioBitsPerSample.Sixteen, System.Speech.AudioFormat.AudioChannel.Mono));
+                synth.Speak(phrase);
+                synth.SetOutputToNull();
+                var samples = new float[pcm.Length / 2 + 48000];
+                for (var i = 0; i < pcm.Length / 2; i++)
+                    samples[i] = BitConverter.ToInt16(pcm.GetBuffer(), i * 2) / 32768f;
+                var result = await DictationClient.ListenAsync(name, Task.Delay(Timeout.Infinite, stop.Token), () =>
+                {
+                    var silence = new float[480];
+                    for (var i = 0; i < 500; i++) audio.ProcessMicrophone(silence);
+                    for (var i = 0; i + 480 <= samples.Length; i += 480)
+                        audio.ProcessMicrophone(samples.AsMemory(i, 480));
+                }, stop.Token, DictationClient.OfflinePhrase);
+                Assert.Equal(phrase == DictationClient.OfflinePhrase ? phrase : "", result);
+                Assert.False(mic.IsCapturing);
+            }
+        }
+        finally { stop.Cancel(); await running; }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OfflineWakeNeverRunsCloudCaptionsOrTranscription(bool match)
+    {
+        var mic = new FakeCaptureAdapter(CapabilityKind.Microphone);
+        await using var leases = new CapabilityLeaseCoordinator([mic], new SystemSenseClock());
+        await leases.InitializeAsync();
+        using var audio = new Audio();
+        var name = CapabilityPipeNames.CreateCurrentUserCapabilityPipe(Guid.NewGuid().ToString("N"));
+        var gate = new LocalVoiceGate();
+        var cloudCalls = 0;
+        byte[]? retained = null;
+        var server = new DictationServer(leases, audio, gate, name,
+            recognizeAsync: (_, _) => { Interlocked.Increment(ref cloudCalls); return Task.FromResult("unexpected"); },
+            recognizePartialAsync: (_, _) => { Interlocked.Increment(ref cloudCalls); return Task.FromResult("partial"); },
+            partialInitialDelay: TimeSpan.FromMilliseconds(20),
+            offlineMatch: (pcm, length) =>
+            {
+                Assert.False(mic.IsCapturing);
+                Assert.Equal(VoiceGateMode.Disabled, gate.Mode);
+                Assert.InRange(length, 9600, 200000);
+                retained = pcm;
+                return match;
+            });
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        var running = server.RunAsync(stop.Token);
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var transcript = DictationClient.ListenAsync(name, Task.Delay(Timeout.Infinite, stop.Token),
+            () => ready.SetResult(), stop.Token, DictationClient.OfflinePhrase);
+        await ready.Task.WaitAsync(stop.Token);
+        var silence = new float[480];
+        for (var i = 0; i < 600; i++) audio.ProcessMicrophone(silence);
+        audio.ProcessMicrophone(Enumerable.Repeat(0.25f, 14400).ToArray());
+        await Task.Delay(150, stop.Token);
+        for (var i = 0; i < 90; i++) audio.ProcessMicrophone(silence);
+        Assert.Equal(match ? DictationClient.OfflinePhrase : "", await transcript);
+        stop.Cancel();
+        await running;
+        Assert.Equal(0, cloudCalls);
+        Assert.NotNull(retained);
+        Assert.False(retained.AsSpan().ContainsAnyExcept((byte)0));
+        Assert.Equal(0, leases.ActiveLeaseCount);
+    }
+
+    [Fact]
+    public async Task CancellingOfflineWakeReleasesMicrophoneWithoutRecognizing()
+    {
+        var mic = new FakeCaptureAdapter(CapabilityKind.Microphone);
+        await using var leases = new CapabilityLeaseCoordinator([mic], new SystemSenseClock());
+        await leases.InitializeAsync();
+        using var audio = new Audio();
+        var name = CapabilityPipeNames.CreateCurrentUserCapabilityPipe(Guid.NewGuid().ToString("N"));
+        var server = new DictationServer(leases, audio, new LocalVoiceGate(), name,
+            offlineMatch: (_, _) => throw new Exception("Cancelled audio must be discarded."));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+        using var abort = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+        var running = server.RunAsync(stop.Token);
+        var result = DictationClient.ListenAsync(name, Task.Delay(Timeout.Infinite, abort.Token), () =>
+        {
+            Assert.True(mic.IsCapturing);
+            audio.ProcessMicrophone(Enumerable.Repeat(0.25f, 14400).ToArray());
+            abort.Cancel();
+        }, abort.Token, DictationClient.OfflinePhrase);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => result);
+        for (var i = 0; i < 100 && mic.IsCapturing; i++) await Task.Delay(10);
+        Assert.False(mic.IsCapturing);
+        stop.Cancel();
+        await running;
+    }
+
     private sealed class Audio : IAudioProcessingPipeline
     {
         public AudioProcessingStatus Status => throw new NotSupportedException();

@@ -12,6 +12,7 @@ public sealed class DictationCloudException(string code) : Exception(code)
 // 一次连接只能转写一个短句。断开连接表示丢弃，明确结束才返回文本。
 public static class DictationClient
 {
+    public const string OfflinePhrase = "在吗鲸鲸";
     public static string? Pipe => Guid.TryParseExact(Environment.GetEnvironmentVariable("YOULING_VOICE_SESSION"),
         "N", out var id) ? CapabilityPipeNames.CreateCurrentUserCapabilityPipe("voice-" + id.ToString("N")) : null;
 
@@ -26,13 +27,14 @@ public static class DictationClient
         if (wakeWord == null) await pipe.WriteAsync(new byte[] { 1 }, deadline.Token);
         else
         {
-            var keyword = Encoding.UTF8.GetBytes(wakeWord);
-            if (keyword.Length is < 2 or > 60) throw new ArgumentException("Invalid wake word.");
-            await pipe.WriteAsync(new byte[] { 3, (byte)keyword.Length }, deadline.Token);
-            await pipe.WriteAsync(keyword, deadline.Token);
+            if (wakeWord != OfflinePhrase) throw new ArgumentException("Invalid wake word.");
+            // 专用指令。旧版服务不识别它，绝不退回旧的云端关键词通道。
+            await pipe.WriteAsync(new byte[] { 4 }, deadline.Token);
         }
         using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
-        if (await reader.ReadLineAsync(deadline.Token) != "ready") throw new IOException();
+        var ready = await reader.ReadLineAsync(deadline.Token);
+        if (ready == "err offline_unavailable") throw new DictationCloudException("offline_unavailable");
+        if (ready != "ready") throw new IOException();
         listening();
         var response = reader.ReadLineAsync(deadline.Token).AsTask();
         var stopSent = false;

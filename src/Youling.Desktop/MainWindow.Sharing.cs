@@ -116,7 +116,7 @@ public partial class MainWindow
             return;
         }
         if (now < _nextIdleTheater || CommonStoryActive || Frozen || !IsEnabled || _operation != null || _prompt != null ||
-            _dictating || _live != null || _preview != null || _shared != null || _watch != null ||
+            _dictating || (_live != null && !_waitingForWake) || _preview != null || _shared != null || _watch != null ||
             _sceneBusy || _gomoku != null || _dismissAt > now || Presenting || Message.Text.Length > 0 ||
             Message.IsKeyboardFocusWithin || now - _lastAction < 15_000)
             return;

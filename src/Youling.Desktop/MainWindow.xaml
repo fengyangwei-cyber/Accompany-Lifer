@@ -129,7 +129,7 @@
    <Border CornerRadius="15" Background="White" Margin="0,12,0,0" Padding="12,10">
     <DockPanel>
      <Button x:Name="LiveButton" DockPanel.Dock="Left" Content="连续对话" Click="Live_Click" Padding="12,8"/>
-     <Button x:Name="WakeButton" DockPanel.Dock="Left" Margin="6,0,0,0" Content="等我唤醒" Click="Wake_Click" Padding="12,8"/>
+     <Button x:Name="WakeButton" DockPanel.Dock="Left" Margin="6,0,0,0" Content="离线唤醒" ToolTip="说「在吗鲸鲸」，等鲸鲸回应后再提问。待机本地识别，唤醒后云端对话。" Click="Wake_Click" Padding="12,8"/>
      <Button DockPanel.Dock="Right" x:Name="LookButton" Content="单次看屏" Click="Look_Click" Padding="12,8" ToolTip="3 秒后截取前台窗口，预览后决定是否发送"/>
      <Button DockPanel.Dock="Right" x:Name="SceneButton" Content="实时陪伴" Style="{StaticResource Primary}" Click="Scene_Click" Margin="0,0,6,0" Padding="12,8"/>
      <TextBlock x:Name="LiveState" Margin="10,0" TextAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="#41695D" Text="开启自主看屏、限定共看或安静陪伴"/>
