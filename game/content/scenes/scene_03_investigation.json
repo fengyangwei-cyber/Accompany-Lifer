@@ -1,0 +1,126 @@
+{
+  "id": "scene_03_investigation",
+  "title": "第三场 三个调查方向",
+  "entry": "scene_03_investigation.entry_branch",
+  "meta": {
+    "time": "周六，上午至下午",
+    "location": "事务所",
+    "lighting": "事务所暖黄；A 线记忆为冷蓝偏旧、像褪色照片；B 线林家为日常暖白但略显空荡；C 线电话以事务所一侧的暖光与小满一侧的冷色背景音交替",
+    "audio": "雨声转为零星阵雨；A 线是十五年前的小学放学人声、蝉鸣与骤雨；B 线是水壶、锅盖、电视杂音；C 线是电话电流声、键盘与车站广播的远景",
+    "screen": "investigation",
+    "layer": "reality"
+  },
+  "nodes": [
+    {
+      "id": "scene_03_investigation.entry_branch",
+      "type": "branch",
+      "cases": [
+        {
+          "when": {
+            "any_of": [
+              {
+                "choice_made": "scene_03_investigation.hub:enter_a"
+              },
+              {
+                "choice_made": "scene_03_investigation.hub:enter_b"
+              },
+              {
+                "choice_made": "scene_03_investigation.hub:enter_c"
+              },
+              {
+                "choice_made": "scene_03_investigation.hub:finish"
+              }
+            ]
+          },
+          "next": "scene_03_investigation.hub"
+        }
+      ],
+      "next": "scene_03_investigation.intro_stage"
+    },
+    {
+      "id": "scene_03_investigation.intro_stage",
+      "type": "narration",
+      "variant": "stage",
+      "text": "周六清晨，雨还没停。柜台上摊着老林的地址、小满的电话，还有那把一夜没干的伞。",
+      "next": "scene_03_investigation.intro_line_aqing"
+    },
+    {
+      "id": "scene_03_investigation.intro_line_aqing",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "text": "先去哪儿？我都可以。我跟你说，先去见老林最好，他这个人，嘴上说没事，家里肯定又没好好吃饭。",
+      "next": "scene_03_investigation.stage_aqing_pressure"
+    },
+    {
+      "id": "scene_03_investigation.stage_aqing_pressure",
+      "type": "narration",
+      "variant": "stage",
+      "text": "阿倾嘴上在选调查方向，视线却一直落在那把旧伞上。它忽然压低声音：“查这些做什么？先把我修好。……修好了送回去，就都好了。”",
+      "next": "scene_03_investigation.line_steward_refuse"
+    },
+    {
+      "id": "scene_03_investigation.line_steward_refuse",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "我可以修你。可你没听见的那些，我不能替你编。",
+      "next": "scene_03_investigation.hub"
+    },
+    {
+      "id": "scene_03_investigation.hub",
+      "type": "choice",
+      "prompt": "选择调查方向",
+      "hint": "可以先听伞里的记忆，也可以去问问父女俩。离开这里去还原南站的经过后，就不能再回来补问了。",
+      "layout": "grid",
+      "options": [
+        {
+          "id": "enter_a",
+          "text": "A. 进入旧伞的记忆",
+          "status": {
+            "done_when": {
+              "choice_made": "scene_03_investigation_a.return_hub:return"
+            },
+            "done_label": "已完成",
+            "pending_label": "未完成"
+          },
+          "next_scene": "scene_03_investigation_a"
+        },
+        {
+          "id": "enter_b",
+          "text": "B. 拜访林国平",
+          "status": {
+            "done_when": {
+              "choice_made": "scene_03_investigation_b.return_hub:return"
+            },
+            "done_label": "已完成",
+            "pending_label": "未完成"
+          },
+          "next_scene": "scene_03_investigation_b"
+        },
+        {
+          "id": "enter_c",
+          "text": "C. 联系林小满",
+          "status": {
+            "done_when": {
+              "choice_made": "scene_03_investigation_c.return_hub:return"
+            },
+            "done_label": "已完成",
+            "pending_label": "未完成"
+          },
+          "next_scene": "scene_03_investigation_c"
+        },
+        {
+          "id": "finish",
+          "text": "结束调查，前往南站还原",
+          "next": "scene_03_investigation.checkpoint_03"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_investigation.checkpoint_03",
+      "type": "checkpoint",
+      "checkpoint_id": "checkpoint_03",
+      "label": "存档点 ③：三线调查结束，进入还原前",
+      "next_scene": "scene_04_restore"
+    }
+  ]
+}

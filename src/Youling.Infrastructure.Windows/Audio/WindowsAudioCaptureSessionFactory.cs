@@ -17,6 +17,9 @@ public sealed class WindowsAudioCaptureSessionFactory : IWindowsAudioCaptureSess
     {
     }
 
+    public WindowsAudioCaptureSessionFactory(Func<string?> microphoneId)
+        : this(new WasapiAudioBackend(microphoneId)) { }
+
     internal WindowsAudioCaptureSessionFactory(IWindowsAudioBackend backend)
     {
         _backend = backend ?? throw new ArgumentNullException(nameof(backend));
@@ -70,19 +73,20 @@ internal interface IWindowsAudioBackend
         CancellationToken cancellationToken);
 }
 
-internal sealed class WasapiAudioBackend : IWindowsAudioBackend
+internal sealed class WasapiAudioBackend(Func<string?>? microphoneId = null) : IWindowsAudioBackend
 {
     public async ValueTask<IWindowsAudioCaptureSession> CreateMicrophoneAsync(
         CancellationToken cancellationToken)
     {
         EnsureWindows();
         cancellationToken.ThrowIfCancellationRequested();
-        var recorder = await new WasapiRecorderBuilder()
-            .WithSharedMode()
-            .WithDefaultDeviceStreamRouting()
-            .WithBufferLength(100)
-            .BuildAsync()
-            .ConfigureAwait(false);
+        var id = microphoneId?.Invoke();
+        var builder = new WasapiRecorderBuilder().WithSharedMode().WithBufferLength(60);
+        using var devices = new MMDeviceEnumerator();
+        using var selected = string.IsNullOrEmpty(id) ? null : devices.GetDevice(id);
+        if (selected == null) builder.WithDefaultDeviceStreamRouting();
+        else builder.WithDevice(selected);
+        var recorder = await builder.BuildAsync().ConfigureAwait(false);
         if (cancellationToken.IsCancellationRequested)
         {
             await recorder.DisposeAsync().ConfigureAwait(false);

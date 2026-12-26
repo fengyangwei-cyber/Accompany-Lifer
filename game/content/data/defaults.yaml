@@ -1,0 +1,12 @@
+# 第一案初始状态默认值（依据剧本 v1 附录一）
+initial_variables:
+  truth_level: 0
+  rapport_C: 中
+  rapport_B: 中
+  intervene: 中
+  cognition: 0
+  repair_style: 保留旧痕
+  attitude: null
+  final_action: null
+  message_modules: []
+  invite_retry_succeeded: false

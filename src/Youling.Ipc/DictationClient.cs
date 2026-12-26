@@ -15,7 +15,8 @@ public static class DictationClient
     public static string? Pipe => Guid.TryParseExact(Environment.GetEnvironmentVariable("YOULING_VOICE_SESSION"),
         "N", out var id) ? CapabilityPipeNames.CreateCurrentUserCapabilityPipe("voice-" + id.ToString("N")) : null;
 
-    public static async Task<string> ListenAsync(string name, Task finish, Action listening, CancellationToken token, string? wakeWord = null)
+    public static async Task<string> ListenAsync(string name, Task finish, Action listening, CancellationToken token,
+        string? wakeWord = null, Action<string>? progress = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(55));
@@ -34,13 +35,39 @@ public static class DictationClient
         if (await reader.ReadLineAsync(deadline.Token) != "ready") throw new IOException();
         listening();
         var response = reader.ReadLineAsync(deadline.Token).AsTask();
-        if (await Task.WhenAny(response, finish) == finish && !response.IsCompleted)
-            await pipe.WriteAsync(new byte[] { 2 }, deadline.Token);
-        var line = await response;
-        if (line is not null && line.StartsWith("err ", StringComparison.Ordinal))
-            throw new DictationCloudException(line[4..]);
-        if (line is null || !line.StartsWith("ok ", StringComparison.Ordinal) || line.Length > 503)
-            throw new IOException();
-        return line[3..];
+        var stopSent = false;
+        while (true)
+        {
+            string? line;
+            if (stopSent || response.IsCompleted)
+            {
+                line = await response;
+            }
+            else if (await Task.WhenAny(response, finish) == finish)
+            {
+                // The stop marker is sent once; any partial caption already in
+                // flight is allowed to arrive before the final transcription.
+                await pipe.WriteAsync(new byte[] { 2 }, deadline.Token);
+                stopSent = true;
+                line = await response;
+            }
+            else
+            {
+                line = await response;
+            }
+
+            if (line is not null && line.StartsWith("partial ", StringComparison.Ordinal) &&
+                line.Length <= 509)
+            {
+                progress?.Invoke(line[8..]);
+                response = reader.ReadLineAsync(deadline.Token).AsTask();
+                continue;
+            }
+            if (line is not null && line.StartsWith("err ", StringComparison.Ordinal))
+                throw new DictationCloudException(line[4..]);
+            if (line is null || !line.StartsWith("ok ", StringComparison.Ordinal) || line.Length > 503)
+                throw new IOException();
+            return line[3..];
+        }
     }
 }

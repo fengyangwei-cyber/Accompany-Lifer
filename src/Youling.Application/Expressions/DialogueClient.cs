@@ -31,9 +31,11 @@ public sealed class DialogueClient : IDisposable
             ? new DialogueClient(endpoint, key, contextStore: contextStore) : null;
 
     public async Task<string> AskAsync(string question, CancellationToken token, string? name = null,
-        bool reason = false, string? jpeg = null, string? notes = null, Action<string>? progress = null)
+        bool reason = false, string? jpeg = null, string? notes = null, Action<string>? progress = null,
+        string? modeHint = null, bool rememberTurn = false)
     {
-        if (string.IsNullOrWhiteSpace(question) || question.Length > 500 ||
+        var maximumQuestionLength = jpeg == null ? 500 : 1000;
+        if (string.IsNullOrWhiteSpace(question) || question.Length > maximumQuestionLength ||
             LocalReply.Respond(question).Motion == PetMotionCue.SeriousSit)
             throw new ArgumentException("Message requires local handling.", nameof(question));
 
@@ -47,11 +49,14 @@ public sealed class DialogueClient : IDisposable
         var device = await auth.Content.ReadFromJsonAsync<DeviceTokenResponse>(GatewayJson.Options, token)
             ?? throw new InvalidDataException();
 
-        var prepared = _context.Prepare(question, notes);
+        var routedQuestion = string.IsNullOrWhiteSpace(modeHint)
+            ? question
+            : $"[本机互动模式提示：{modeHint.Trim()}]\n用户说：{question}";
+        var prepared = _context.Prepare(routedQuestion, notes);
         var prompt = prepared.Prompt;
         GatewayInputPart[] input = jpeg == null
             ? prepared.Messages.Select(message => new GatewayInputPart("text", message.Text, null, null)).ToArray()
-            : [new("text", question, null, null), new("image", null, "image/jpeg", jpeg)];
+            : [new("text", routedQuestion, null, null), new("image", null, "image/jpeg", jpeg)];
         var task = new GatewayTaskRequest(1, Guid.NewGuid(), jpeg != null ? "vision" : reason ? "reason" : "companion",
             jpeg == null ? GatewayTaskKind.Dialogue : GatewayTaskKind.Multimodal,
             GatewayProtocol.DialogueOutputContract, 3000, input, name);
@@ -83,7 +88,7 @@ public sealed class DialogueClient : IDisposable
                 || string.IsNullOrWhiteSpace(answer) || answer.Length > task.MaxOutputCharacters
                 || (deltas.Length > 0 && answer != deltas.ToString())) throw new InvalidDataException();
             token.ThrowIfCancellationRequested();
-            if (jpeg == null) _context.RecordTurn(question, answer);
+            if (jpeg == null || rememberTurn) _context.RecordTurn(question, answer);
             return answer.Trim();
         }
         throw new InvalidDataException();

@@ -10,8 +10,9 @@ namespace Youling.Sense.Voice;
 
 public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioProcessingPipeline pipeline,
     LocalVoiceGate gate, string pipeName, Func<ReadOnlyMemory<byte>, string>? recognize = null,
-    VoiceGateRuntime? runtime = null,
-    Func<ReadOnlyMemory<byte>, CancellationToken, Task<string>>? recognizeAsync = null)
+    Func<ReadOnlyMemory<byte>, CancellationToken, Task<string>>? recognizeAsync = null,
+    Func<ReadOnlyMemory<byte>, CancellationToken, Task<string>>? recognizePartialAsync = null,
+    TimeSpan? partialInitialDelay = null, TimeSpan? partialInterval = null)
 {
     public async Task RunAsync(CancellationToken token)
     {
@@ -52,21 +53,14 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
         var buffer = new byte[48000 * 2 * 10];
         var length = 0;
         var accepting = true;
-        var started = false;
-        var quietFrames = 0;
+        var capture = new DictationCapturePolicy();
         var utteranceEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        void Detect(object? sender, VoiceGateDecision frame)
-        {
-            if (frame.UtteranceStarted) started = true;
-            // 语音门的短静音用于打断，听写给说话者留 900 毫秒换气。
-            quietFrames = frame.SpeechDetected ? 0 : quietFrames + 1;
-            if (started && quietFrames >= 90) utteranceEnded.TrySetResult();
-        }
         void Receive(object? sender, ProcessedAudioFrameEventArgs frame)
         {
             lock (buffer)
             {
                 if (!accepting) return;
+                capture.Observe(frame.Samples.Span);
                 foreach (var sample in frame.Samples.Span)
                 {
                     if (length >= buffer.Length) break;
@@ -74,6 +68,50 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
                     buffer[length++] = (byte)pcm;
                     buffer[length++] = (byte)(pcm >> 8);
                 }
+                if (capture.SpeechEnded || capture.InitialSilenceExpired)
+                    utteranceEnded.TrySetResult();
+            }
+        }
+        CancellationTokenSource? partialStop = null;
+        var partialTask = Task.CompletedTask;
+        async Task EmitPartialsAsync(CancellationToken partialToken)
+        {
+            var next = Environment.TickCount64 + Math.Max(20, (partialInitialDelay ?? TimeSpan.FromMilliseconds(550)).TotalMilliseconds);
+            var interval = Math.Max(30, (partialInterval ?? TimeSpan.FromMilliseconds(650)).TotalMilliseconds);
+            var previous = "";
+            while (!partialToken.IsCancellationRequested)
+            {
+                await Task.Delay(45, partialToken);
+                if (Environment.TickCount64 < next) continue;
+                byte[]? snapshot = null;
+                lock (buffer)
+                {
+                    if (accepting && capture.HasUsableSpeech && length >= 19_200)
+                    {
+                        snapshot = new byte[length];
+                        Buffer.BlockCopy(buffer, 0, snapshot, 0, length);
+                    }
+                }
+                if (snapshot == null) continue;
+                try
+                {
+                    var text = await recognizePartialAsync!(snapshot, partialToken);
+                    text = (text ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim();
+                    if (text.Length > 0 && text.Length <= 500 && text != previous)
+                    {
+                        previous = text;
+                        await pipe.WriteAsync(Encoding.UTF8.GetBytes("partial " + text + "\n"), partialToken);
+                    }
+                    next = Environment.TickCount64 + interval;
+                }
+                catch (OperationCanceledException) { return; }
+                catch (Exception ex) when (ex is DeepSeekSpeechException or IOException or InvalidOperationException)
+                {
+                    // Partial captions are best-effort. The authoritative full
+                    // pass below still reports quota/auth/network errors normally.
+                    return;
+                }
+                finally { Array.Clear(snapshot); }
             }
         }
 
@@ -84,11 +122,15 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
             var grant = await leases.HandleAsync(new CapabilityLeaseGrant(1, Guid.NewGuid(), now, lease), token);
             if (grant.Result != CapabilityLeaseResult.Accepted) return;
             var activation = gate.OpenPushToTalk();
-            if (runtime != null) runtime.DecisionAvailable += Detect;
             pipeline.FrameProcessed += Receive;
             try
             {
                 await pipe.WriteAsync("ready\n"u8.ToArray(), token);
+                if (keyword == null && recognizePartialAsync != null)
+                {
+                    partialStop = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    partialTask = EmitPartialsAsync(partialStop.Token);
+                }
                 using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
                 var end = pipe.ReadAsync(command, stop.Token).AsTask();
                 for (var i = 0; i < 5; i++)
@@ -116,17 +158,25 @@ public sealed class DictationServer(CapabilityLeaseCoordinator leases, IAudioPro
             {
                 lock (buffer) accepting = false;
                 pipeline.FrameProcessed -= Receive;
-                if (runtime != null) runtime.DecisionAvailable -= Detect;
                 activation.Dispose();
+                if (partialStop != null)
+                {
+                    partialStop.Cancel();
+                    try { await partialTask; }
+                    catch (OperationCanceledException) { }
+                    partialStop.Dispose();
+                }
                 var revoke = await leases.HandleAsync(new CapabilityLeaseRevoke(1, Guid.NewGuid(), DateTimeOffset.UtcNow,
                     lease.LeaseId, lease.Capability, "dictation-ended"), CancellationToken.None);
                 if (revoke.Result != CapabilityLeaseResult.Revoked) throw new IOException();
             }
 
             if (leases.IsEmergencyStopped) return;
+            bool usableSpeech;
+            lock (buffer) usableSpeech = capture.HasUsableSpeech;
             var audio = buffer.AsMemory(0, length);
             var text = "";
-            if (length >= 9_600)
+            if (length >= 9_600 && (usableSpeech || recognize != null))
             {
                 try
                 {

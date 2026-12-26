@@ -57,6 +57,55 @@ public sealed class CompanionMemoryServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SharedExperience_RemembersGamesAndTheatreWithoutKeywordFiltering()
+    {
+        var service = await CreateServiceAsync();
+        var game = await service.RememberSharedExperienceAsync(
+            PetId, "和鲸鲸下五子棋 · 第 2 回合",
+            "我下黑棋 H8，鲸鲸下白棋 I9。鲸鲸说：“这步棋有点东西。”",
+            "game:gomoku", Now);
+        var theater = await service.RememberSharedExperienceAsync(
+            PetId, "鲸鲸的小剧场 · 晚安，收灯啦",
+            "鲸鲸抱着月亮说：“灯光调暗，把今天轻轻收好。”",
+            "theater:goodnight", Now.AddMinutes(1));
+        var privateMoment = await service.RememberSharedExperienceAsync(
+            PetId, "私密互动", "我的密码是 secret-123456", "private", Now.AddMinutes(2));
+
+        var all = await service.ListForUserAsync(PetId);
+        Assert.Contains(all, item => item.Id == game.Id &&
+            item.SourceKind == MemorySourceKind.SharedActivity);
+        Assert.Contains(all, item => item.Id == theater.Id && item.Content.Contains("抱着月亮"));
+        Assert.Equal("一次涉及隐私或凭据的交流，具体内容没有写入记忆。", privateMoment.Content);
+        Assert.DoesNotContain("secret", privateMoment.Content);
+        var context = await service.BuildPromptContextAsync(PetId, Now.AddMinutes(3));
+        Assert.Contains(context, item => item.Id == game.Id);
+        Assert.Contains(context, item => item.Id == theater.Id);
+    }
+
+    [Fact]
+    public async Task ObservedActivity_BecomesAThrottledSharedEventAndDiarySource()
+    {
+        var service = await CreateServiceAsync();
+
+        var first = await service.RememberObservedActivityAsync(
+            PetId, "编程", "正在调试登录验证功能", Now);
+        var repeated = await service.RememberObservedActivityAsync(
+            PetId, "编程", "正在定位登录按钮的校验问题", Now.AddMinutes(5));
+        var sensitive = await service.RememberObservedActivityAsync(
+            PetId, "编程", "看到我的银行卡号 6222021234567890", Now.AddMinutes(6));
+
+        Assert.NotNull(first);
+        Assert.Equal(first!.Id, repeated!.Id);
+        Assert.Null(sensitive);
+        Assert.Equal(MemorySourceKind.CompanionObservation, first.SourceKind);
+        Assert.Equal(Now.AddHours(24), first.ExpiresAt);
+        Assert.StartsWith("编程 · ", first.Title);
+        var preview = await service.PreviewDiaryAsync(
+            PetId, Now.AddHours(-1), Now.AddHours(1), Now.AddMinutes(10));
+        Assert.Contains("陪你时看到：正在调试登录验证功能", preview.Body);
+    }
+
+    [Fact]
     public async Task DisabledMention_RemainsVisibleInStorageButNeverEntersPrompt()
     {
         var service = await CreateServiceAsync();

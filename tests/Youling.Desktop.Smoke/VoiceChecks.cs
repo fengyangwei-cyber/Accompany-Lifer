@@ -45,7 +45,7 @@ internal static class VoiceChecks
                 var session = client.OpenPcmStreamAsync(profile.ApiVoice, deadline.Token).GetAwaiter().GetResult();
                 long firstByteMs = 0, total = 0;
                 long firstAudioMs = 0;
-                using var player = pcmRequest == "1" ? null : new PcmStreamPlayer(profile, 35, () =>
+                using var player = pcmRequest == "1" ? null : new PcmStreamPlayer(35, () =>
                     firstAudioMs = watch.ElapsedMilliseconds);
                 try
                 {

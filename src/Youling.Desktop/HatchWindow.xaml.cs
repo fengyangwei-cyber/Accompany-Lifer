@@ -24,7 +24,13 @@ internal partial class HatchWindow : Window
     private byte[]? _photoPng;
     private byte[]? _archetypePng;
     private ArchetypeProfile? _selectedArchetype;
-    private readonly string _initialArchetypeId;
+    private readonly Dictionary<string, (string Name, string Story, int Temper, int Style, double Face)> _drafts = new();
+    private string Mode => _artMode ? "art" : _modelMode ? "model" : _ideaMode ? "idea" : "photo";
+    private bool _loadedModel;
+    private bool _loadingModel;
+    private bool _artMode;
+    private byte[]? _art;
+    private string _artId = "";
     private bool _ideaMode;
     private bool _modelMode;
     private string _modelFile = "";
@@ -46,7 +52,7 @@ internal partial class HatchWindow : Window
         _renderer = new(manifest, 440, 440);
         Preview.Source = _renderer.Surface;
         _existing = asset != null;
-        _initialArchetypeId = asset?.ArchetypeId ?? "";
+
         Reset.IsEnabled = _existing;
         PetName.Text = profile.Name;
         Face.Value = asset?.FaceY ?? 50;
@@ -57,21 +63,48 @@ internal partial class HatchWindow : Window
         _modelFile = asset?.ModelFile ?? "";
         _modelPreviewPng = _modelFile.Length > 0 ? asset?.Png : null;
         _modelMode = _modelFile.Length > 0;
-        foreach (var item in ArchetypeCatalog.All)
+        Persona.ItemsSource = Personas.Select(x => x.Name).ToArray();
+        Persona.SelectedIndex = 0;
+        _ideaMode = true;
+        _modelMode = false;
+        if (asset != null)
         {
-            var choice = new WpfButton
+            if (asset.ArchetypeId.StartsWith("art-", StringComparison.Ordinal))
             {
-                Content = item.Name, Tag = item.Id, Margin = new Thickness(0, 0, 6, 6),
-                Padding = new Thickness(10, 5, 10, 5), FontSize = 12
-            };
+                _art = asset.Png;
+                _artId = asset.ArchetypeId;
+                Credits.Text = asset.Credit;
+            }
+            var kind = _art != null ? "art" : _modelFile.Length > 0 ? "model" : asset.ArchetypeId.Length > 0 ? "idea" : "photo";
+            _drafts[kind] = (profile.Name, asset.Story, asset.Temperament, asset.Style, asset.FaceY);
+            if (kind == "photo") _photoPng = asset.Png;
+        }
+        var bunny = ArchetypeCatalog.Match("") with { Name = "星愿兔", Summary = "会把没说完的心事，悄悄收进星星里。" };
+        var cards = ArchetypeCatalog.All.Append(bunny).ToArray();
+        foreach (var item in cards)
+        {
+            using var stream = new MemoryStream(ArchetypeArtwork.Render(item));
+            var image = new System.Windows.Media.Imaging.BitmapImage();
+            image.BeginInit();
+            image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            image.StreamSource = stream;
+            image.DecodePixelWidth = 220;
+            image.EndInit();
+            var panel = new System.Windows.Controls.StackPanel();
+            panel.Children.Add(new System.Windows.Controls.Image { Source = image, Height = 92 });
+            panel.Children.Add(new System.Windows.Controls.TextBlock { Text = item.Name, TextAlignment = TextAlignment.Center,
+                Margin = new Thickness(0,5,0,0) });
+            var choice = new WpfButton { Content = panel, Tag = item, Margin = new Thickness(4),
+                Padding = new Thickness(2,7,2,7), FontSize = 11.5, ToolTip = item.Summary };
             choice.Click += Preset_Click;
             PresetPanel.Children.Add(choice);
         }
         _ready = true;
         UpdateModePanels();
-        Status.Text = "物品抠图在本机完成；也可以直接选择或描述一个喜欢的角色原型。";
-        Refresh();
-        if (_modelMode && !string.IsNullOrEmpty(_modelFile)) _ = EnsureVrmPreviewAsync();
+        ApplyArchetype(cards.FirstOrDefault(x => x.Id == asset?.ArchetypeId) ?? cards[0],
+            "也可以写下偏好，比如「安静的修仙少年」。");
+        RestoreDraft();
+        if (_art != null) Mode_Click(ArtButton, new RoutedEventArgs());
         Closed += (_, _) => { _stop.Cancel(); _vrmHost?.Dispose(); _renderer.Dispose(); };
     }
 
@@ -111,8 +144,28 @@ internal partial class HatchWindow : Window
 
     private SpiritAsset Current => new(_png!, Story.Text.Trim(), (int)Face.Value,
         Math.Max(0,StyleChoice.SelectedIndex), Math.Max(0,Temper.SelectedIndex),
-        _ideaMode ? _selectedArchetype?.Id ?? _initialArchetypeId
-            : _photoPng != null ? "" : _initialArchetypeId, _modelMode ? _modelFile : "");
+        _artMode ? _artId : _ideaMode ? _selectedArchetype?.Id ?? "" : "", _modelMode ? _modelFile : "",
+        _artMode || _ideaMode, _artMode ? Credits.Text.Trim() : "");
+
+    private void RestoreDraft()
+    {
+        if (_drafts.TryGetValue(Mode, out var draft))
+        {
+            PetName.Text = draft.Name;
+            Story.Text = draft.Story;
+            Temper.SelectedIndex = draft.Temper;
+            StyleChoice.SelectedIndex = draft.Style;
+            Face.Value = draft.Face;
+        }
+        else if (!_ideaMode)
+        {
+            PetName.Text = Profile.Name;
+            Story.Clear();
+            Temper.SelectedIndex = StyleChoice.SelectedIndex = 0;
+            Face.Value = 50;
+        }
+        Refresh();
+    }
 
     private void Adjust(object sender, RoutedEventArgs e)
     {
@@ -126,9 +179,9 @@ internal partial class HatchWindow : Window
         try
         {
             _photoPng = _photo?.Cut((int)Cut.Value);
-            if (!_ideaMode) _png = _photoPng;
+            if (Mode == "photo") _png = _photoPng;
         }
-        catch (InvalidDataException) { _photoPng = null; if (!_ideaMode) _png = null; Status.Text = "轮廓过小，请降低去背景强度。"; }
+        catch (InvalidDataException) { _photoPng = null; if (Mode == "photo") _png = null; Status.Text = "轮廓过小，请降低去背景强度。"; }
         Refresh();
     }
 
@@ -136,7 +189,7 @@ internal partial class HatchWindow : Window
     {
         if (_modelMode)
         {
-            Save.IsEnabled = VrmModelStore.IsStored(_modelFile);
+            Save.IsEnabled = _loadedModel && VrmModelStore.IsStored(_modelFile);
             Empty.Visibility = string.IsNullOrEmpty(_modelFile) ? Visibility.Visible : Visibility.Collapsed;
             Preview.Visibility = Visibility.Collapsed;
             if (_modelView != null)
@@ -156,37 +209,44 @@ internal partial class HatchWindow : Window
 
     private void Mode_Click(object sender, RoutedEventArgs e)
     {
+        _drafts[Mode] = (PetName.Text, Story.Text, Temper.SelectedIndex, StyleChoice.SelectedIndex, Face.Value);
+        _artMode = sender == ArtButton;
         _ideaMode = sender == IdeaModeButton;
         _modelMode = sender == ModelModeButton;
         UpdateModePanels();
-        _png = _modelMode ? _modelPreviewPng : _ideaMode ? _archetypePng : _photoPng;
-        Status.Text = _modelMode
-            ? "只导入你拥有许可的 VRM / GLB。模型保存在本机，不上传到云端。"
+        _png = _artMode ? _art : _modelMode ? _modelPreviewPng : _ideaMode ? _archetypePng : _photoPng;
+        MatchInfo.Visibility = _ideaMode ? Visibility.Visible : Visibility.Collapsed;
+        RestoreDraft();
+        Status.Text = _artMode ? "立绘只在本机显示。聊天使用名字和故事，形象不绑定模型服务。" : _modelMode
+            ? "只导入你拥有许可的 VRM。模型保存在本机，不上传到云端。"
             : _ideaMode
                 ? "写下外形、性格或喜欢的角色气质，我会匹配一个原创造型与故事。"
-                : "选择照片后在本机抠图；点击 DeepSeek 识别并确认后才发送物品图。";
+                : "选择照片后在本机抠图；点击识别特征并确认后才发送物品图。";
         if (_modelMode && !string.IsNullOrEmpty(_modelFile)) _ = EnsureVrmPreviewAsync();
         Refresh();
     }
 
     private void UpdateModePanels()
     {
-        PhotoPanel.Visibility = _modelMode || _ideaMode ? Visibility.Collapsed : Visibility.Visible;
+        ArtPanel.Visibility = _artMode ? Visibility.Visible : Visibility.Collapsed;
+        ArtButton.ClearValue(FrameworkElement.StyleProperty);
+        FacePanel.Visibility = _artMode || _ideaMode || _modelMode ? Visibility.Collapsed : Visibility.Visible;
+        PhotoPanel.Visibility = _artMode || _modelMode || _ideaMode ? Visibility.Collapsed : Visibility.Visible;
         IdeaPanel.Visibility = _ideaMode ? Visibility.Visible : Visibility.Collapsed;
         ModelPanel.Visibility = _modelMode ? Visibility.Visible : Visibility.Collapsed;
         PhotoModeButton.ClearValue(FrameworkElement.StyleProperty);
         IdeaModeButton.ClearValue(FrameworkElement.StyleProperty);
         ModelModeButton.ClearValue(FrameworkElement.StyleProperty);
-        (_modelMode ? ModelModeButton : _ideaMode ? IdeaModeButton : PhotoModeButton)
+        (_artMode ? ArtButton : _modelMode ? ModelModeButton : _ideaMode ? IdeaModeButton : PhotoModeButton)
             .SetResourceReference(FrameworkElement.StyleProperty, "Primary");
     }
 
     private void Preset_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is WpfButton { Tag: string id } && ArchetypeCatalog.Find(id) is { } profile)
+        if (sender is WpfButton { Tag: ArchetypeProfile profile })
         {
             if (!string.IsNullOrWhiteSpace(DescriptionBox.Text)) DescriptionBox.Clear();
-            ApplyArchetype(profile, "已选择一种气质。可以继续改写故事、性格和配色。");
+            ApplyArchetype(profile, "选好了？给它取个名字吧。");
         }
     }
 
@@ -200,7 +260,7 @@ internal partial class HatchWindow : Window
         }
         var profile = ArchetypeCatalog.Match(DescriptionBox.Text);
         var message = profile.Id == "spirit"
-            ? "没有套用固定模板，按你的描述生成了一个原创小灵。你可以继续调整。"
+            ? "用星愿兔的外形，配上你写下的故事。"
             : $"匹配到「{profile.Name}」的气质：{profile.Summary}";
         ApplyArchetype(profile, message);
     }
@@ -215,6 +275,7 @@ internal partial class HatchWindow : Window
         try
         {
             var info = VrmModelStore.Import(picker.FileName);
+            _loadedModel = false;
             _modelFile = info.StoredFile;
             _modelPreviewPng = null;
             _modelMode = true;
@@ -231,7 +292,7 @@ internal partial class HatchWindow : Window
             Status.Text = "正在加载 VRM 骨骼、贴图与表情…";
             Refresh();
             await EnsureVrmPreviewAsync();
-            Status.Text = "VRM 已成功加载。可双击预览摸头，或保存后带到桌面。";
+            if (_loadedModel) Status.Text = "VRM 已成功加载。可双击预览摸头，或保存后带到桌面。";
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
             or InvalidOperationException or COMException or TimeoutException)
@@ -242,7 +303,9 @@ internal partial class HatchWindow : Window
 
     private async Task EnsureVrmPreviewAsync()
     {
-        if (string.IsNullOrEmpty(_modelFile) || !VrmModelStore.IsStored(_modelFile)) return;
+        if (_loadedModel || _loadingModel || string.IsNullOrEmpty(_modelFile) || !VrmModelStore.IsStored(_modelFile)) return;
+        _loadingModel = true;
+        PickModelButton.IsEnabled = false;
         try
         {
             if (_modelView == null)
@@ -262,6 +325,7 @@ internal partial class HatchWindow : Window
             var loaded = await _vrmHost!.LoadModelAsync(_modelFile, _stop.Token);
             if (!loaded) throw new InvalidDataException("模型不是有效的 VRM，或包含无法读取的扩展。");
             await _vrmHost.SetStateAsync(new VrmRenderState("neutral", "breathe", false, ""));
+            _loadedModel = true;
             Refresh();
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException
@@ -269,10 +333,19 @@ internal partial class HatchWindow : Window
         {
             Status.Text = "VRM 预览未能加载：" + ex.Message;
         }
+        finally { _loadingModel = false; PickModelButton.IsEnabled = true; }
     }
 
     private void ApplyArchetype(ArchetypeProfile profile, string message)
     {
+        foreach (WpfButton card in PresetPanel.Children)
+        {
+            if (card.Tag is not ArchetypeProfile item) continue;
+            bool selected = item.Id == profile.Id;
+            card.Background = new System.Windows.Media.SolidColorBrush(selected
+                ? System.Windows.Media.Color.FromRgb(228,236,255) : System.Windows.Media.Color.FromRgb(248,249,253));
+            card.BorderBrush = selected ? System.Windows.Media.Brushes.SlateBlue : System.Windows.Media.Brushes.Transparent;
+        }
         _archetypePng = ArchetypeArtwork.Render(profile);
         _selectedArchetype = profile;
         _png = _archetypePng;
@@ -304,7 +377,7 @@ internal partial class HatchWindow : Window
             using var jpeg = white.Encode(SKEncodedImageFormat.Jpeg,82);
             if (jpeg.Size > 524288) throw new InvalidDataException();
             Analyze.IsEnabled = false;
-            Status.Text = "DeepSeek 正在识别外观特征…";
+            Status.Text = "正在识别外观特征…";
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(45));
             var answer = await _dialogue.AskAsync("观察物品。只返回 JSON 对象，不用代码块。features 是中文字符串，50字内写出物品及三个可见特征。faceY 是放置眼睛且不遮挡标志的纵向百分数整数20至80。style 是配色整数，0黄1绿2粉。", timeout.Token,
@@ -338,13 +411,14 @@ internal partial class HatchWindow : Window
     {
         if (_modelMode)
         {
-            if (!VrmModelStore.IsStored(_modelFile)) return;
+            if (!_loadedModel || !VrmModelStore.IsStored(_modelFile)) return;
             await EnsureVrmPreviewAsync();
             if (_vrmHost == null || _modelView == null) return;
             try
             {
-                await Task.Delay(180);
+                if (!_modelMode) return;
                 _modelPreviewPng = await _vrmHost.CapturePngAsync();
+                if (!_modelMode || !_loadedModel) return;
                 _png = _modelPreviewPng;
             }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException
@@ -357,7 +431,7 @@ internal partial class HatchWindow : Window
         else if (_png == null) return;
         if (string.IsNullOrWhiteSpace(PetName.Text) || !PetName.Text.Trim().All(char.IsLetterOrDigit))
         { Status.Text = "名字可用中文、字母和数字，最多 10 个字。"; return; }
-        if (_existing && (_photo != null || _archetypePng != null ||
+        if (_existing && (_artMode || _photo != null || _archetypePng != null ||
             (_modelMode && !string.IsNullOrEmpty(_modelFile))) &&
             WpfMessageBox.Show(this,"替换当前外观和故事？现有记忆和日记仍会保留。","有灵",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try

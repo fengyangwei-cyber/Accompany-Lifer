@@ -5,6 +5,11 @@ artifacts/
 TestResults/
 *.binlog
 
+# Images emitted beside test binaries during smoke runs
+pose-preview.png
+gomoku-check.png
+pet-menu.png
+
 # IDE and user state
 .vs/
 .vscode/*
@@ -44,3 +49,4 @@ Desktop.ini
 # Local tooling
 .tools/
 
+~$*.docx

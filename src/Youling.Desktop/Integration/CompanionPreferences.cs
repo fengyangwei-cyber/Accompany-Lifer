@@ -6,7 +6,8 @@ namespace Youling.Desktop.Integration;
 internal sealed record CompanionPreferences(
     string Name = "小绒", int Coat = 0, int Interval = 30,
     bool ReadAloud = false, int Volume = 65, int Rate = 0, string Voice = "",
-    bool AllowDictation = true, bool UseModel = true)
+    bool AllowDictation = true, bool UseModel = true, bool ShowPetInput = false,
+    bool AllowComputerControl = false, bool AllowAutonomousScreen = false)
 {
     private static readonly string FileName = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Youling", "companion.json");

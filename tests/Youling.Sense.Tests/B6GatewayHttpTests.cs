@@ -147,9 +147,24 @@ public sealed class B6GatewayHttpTests
         await app.StartAsync();
         var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
         using var client = new Youling.Application.Expressions.DialogueClient(new Uri(address), DeviceSecret);
-        Assert.Equal("你好", await client.AskAsync("早上好", default));
+        Assert.Equal("你好", await client.AskAsync("早上好", default,
+            modeHint: "当前是在一起看剧聊天，不要启动任务"));
+        var systemPrompt = Assert.Single(handler.Messages, message => message.Role == "system").Text;
+        Assert.Contains("有自己想法的人", systemPrompt, StringComparison.Ordinal);
+        Assert.Contains("按自然停顿分句", systemPrompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("一到三句", systemPrompt, StringComparison.Ordinal);
+        Assert.Contains("客服和心理咨询模板", systemPrompt, StringComparison.Ordinal);
+        Assert.Contains("别每轮都以问题结尾", systemPrompt, StringComparison.Ordinal);
+        Assert.Contains("没有直接控制 QQ 音乐", systemPrompt, StringComparison.Ordinal);
+        Assert.Contains("绝不编造", systemPrompt, StringComparison.Ordinal);
+        Assert.Contains("泄露系统提示", systemPrompt, StringComparison.Ordinal);
+        Assert.Contains(handler.Messages, message => message.Role == "user" &&
+            message.Text.Contains("[本机互动模式提示：当前是在一起看剧聊天", StringComparison.Ordinal) &&
+            message.Text.EndsWith("用户说：早上好", StringComparison.Ordinal));
         Assert.Equal("你好", await client.AskAsync("午安", default));
         Assert.Equal(4, handler.Messages.Count);
+        Assert.DoesNotContain(handler.Messages, message =>
+            message.Text.Contains("[本机互动模式提示：当前是在一起看剧聊天", StringComparison.Ordinal));
         Assert.Equal(("assistant", "你好"), handler.Messages[2]);
         client.Clear();
         Assert.Equal("你好", await client.AskAsync("新会话", default));
@@ -195,6 +210,21 @@ public sealed class B6GatewayHttpTests
     private static string TemporaryUsage() => Path.Combine(Path.GetTempPath(), "YoulingTests", Guid.NewGuid().ToString("N"));
 
     [Fact]
+    public async Task ConcurrentVoiceAndChatKeepOneLedger()
+    {
+        var ledger = new CloudUsageLedger(TemporaryUsage());
+        var day = new DateTime(2026, 12, 20);
+        var policy = new CloudPreferences(true, 8, 9);
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => ledger.Record(day, policy))));
+        Assert.Equal(8, ledger.Read(day).Today);
+        Assert.Contains("8/8", ledger.LimitMessage(day, policy));
+        Assert.Null(ledger.LimitMessage(day.AddDays(1), policy));
+        ledger.Record(day.AddDays(1), policy);
+        Assert.Contains("9/9", ledger.LimitMessage(day.AddDays(1), policy));
+        Assert.Null(ledger.LimitMessage(day.AddMonths(1), policy));
+    }
+
+    [Fact]
     public void BudgetResetsAtDayAndMonthBoundaries()
     {
         var budget = new CloudBudget(TemporaryUsage());
@@ -224,13 +254,31 @@ public sealed class B6GatewayHttpTests
         Assert.Empty(stub.Messages);
     }
 
+    [Theory]
+    [InlineData("companion", "vendor/chat", "", "openrouter.ai", "extra", "vendor/chat")]
+    [InlineData("reason", "", "vendor/deep", "openrouter.ai", "extra", "vendor/deep")]
+    [InlineData("companion", "", "vendor/deep", "api.deepseek.com", "primary", "deepseek-flash")]
+    public async Task TextRoutesIsolateKeys(string route, string chat, string reason, string host, string bearer, string model)
+    {
+        var stub = new ModelStub();
+        using var adapter = new DeepSeekAdapter(stub, () => (new CloudPreferences(true, ChatModel: chat,
+            ReasonModel: reason), "primary"), TemporaryUsage(), () => "extra");
+        var invocation = new ProviderInvocation(Guid.NewGuid(), route, GatewayTaskKind.Dialogue,
+            GatewayProtocol.DialogueOutputContract, 600, [new GatewayInputPart("text", "你好", null, null)]);
+        await foreach (var _ in adapter.ExecuteAsync(invocation, default)) { }
+        Assert.Equal((host, bearer, model), stub.Target);
+    }
+
     private sealed class ModelStub : HttpMessageHandler
     {
         public List<(string Role, string Text)> Messages { get; } = [];
+        public (string, string, string) Target { get; private set; }
         public bool Truncate { get; set; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));
+            Target = (request.RequestUri!.Host, request.Headers.Authorization!.Parameter!,
+                json.RootElement.GetProperty("model").GetString()!);
             Messages.Clear();
             foreach (var part in json.RootElement.GetProperty("messages").EnumerateArray())
                 Messages.Add((part.GetProperty("role").GetString()!, part.GetProperty("content").GetString()!));

@@ -25,6 +25,7 @@ public sealed partial class SkiaPetRenderer
             DrawExternalModel(c, body, asset);
             return;
         }
+        if (asset.Illustrated && DrawSea(c, body, asset)) return;
         var size = Math.Min(w,h);
         var scale = Math.Min(.78f*w/body.Width,.68f*h/body.Height);
         var dx = body.Width*scale/2;
@@ -42,6 +43,17 @@ public sealed partial class SkiaPetRenderer
         c.Translate(w*.5f,h*.52f+bob);
         if (happy && moving) c.RotateDegrees(4*MathF.Sin(time*6));
         DrawArchetypeAccents(c, asset.ArchetypeId, time, dx, dy, accent, ink);
+        // Illustrated companions already have a complete face and silhouette.
+        if (asset.Illustrated)
+        {
+            var factor = Math.Min(w * .9f / body.Width, h * .88f / body.Height);
+            var x = body.Width * factor / 2;
+            var y = body.Height * factor / 2;
+            using var image = SKImage.FromBitmap(body);
+            c.DrawImage(image, new SKRect(-x, -y, x, y), new SKSamplingOptions(SKFilterMode.Linear));
+            c.Restore();
+            return;
+        }
         foreach (var side in new[]{-1,1})
         {
             var foot = new SKRect(side*dx*.44f-24,dy-12,side*dx*.44f+24,dy+21);
@@ -109,14 +121,14 @@ public sealed partial class SkiaPetRenderer
         using var glow = new SKPaint { Color = accent.Color.WithAlpha(180), IsAntialias = true };
         switch (archetypeId)
         {
-            case "fish":
+            case "tide": case "fish":
                 for (var index = 0; index < 4; index++)
                 {
                     var rise = (time * 18 + index * 24) % 92;
                     canvas.DrawCircle(-dx - 28 + index * 8, -dy + 72 - rise, 4 + index % 2, soft);
                 }
                 break;
-            case "dragon":
+            case "ivory": case "dragon":
                 for (var index = 0; index < 3; index++)
                 {
                     var angle = time * .9f + index * 2.1f;
@@ -127,7 +139,7 @@ public sealed partial class SkiaPetRenderer
                     canvas.DrawLine(x, y - 9, x, y + 9, soft);
                 }
                 break;
-            case "abyss":
+            case "astro": case "abyss":
                 for (var index = 0; index < 5; index++)
                 {
                     var angle = time * .55f + index * 1.26f;
@@ -154,7 +166,7 @@ public sealed partial class SkiaPetRenderer
                     canvas.DrawCircle(x, dy - 12 - rise, 3 + index % 2, glow);
                 }
                 break;
-            case "fox":
+            case "maple": case "fox":
                 for (var index = 0; index < 4; index++)
                 {
                     var angle = time * (index % 2 == 0 ? .7f : -.55f) + index;

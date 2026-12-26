@@ -25,10 +25,18 @@ public sealed class SceneServer(CapabilityLeaseCoordinator leases, WindowActivit
             {
                 await pipe.WaitForConnectionAsync(token);
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-                deadline.CancelAfter(5000);
+                deadline.CancelAfter(18000);
                 var request = new byte[1];
-                if (await pipe.ReadAsync(request, deadline.Token) != 1 || request[0] is not (1 or 2)) continue;
-                var sample = await SampleAsync(request[0] == 2, deadline.Token);
+                if (await pipe.ReadAsync(request, deadline.Token) != 1 || request[0] is not (1 or 2 or 3)) continue;
+                long target = 0;
+                if (request[0] == 3)
+                {
+                    var id = new byte[8];
+                    await pipe.ReadExactlyAsync(id, deadline.Token);
+                    target = BitConverter.ToInt64(id);
+                    if (target == 0) continue;
+                }
+                var sample = await SampleAsync(request[0] != 1, target, deadline.Token);
                 var bytes = JsonSerializer.SerializeToUtf8Bytes(sample);
                 try
                 {
@@ -49,28 +57,43 @@ public sealed class SceneServer(CapabilityLeaseCoordinator leases, WindowActivit
         }
     }
 
-    private async Task<SceneSample> SampleAsync(bool preview, CancellationToken token)
+    private async Task<SceneSample> SampleAsync(bool preview, long target, CancellationToken token)
     {
         var now = DateTimeOffset.UtcNow;
         var lease = new SensorLease(Guid.NewGuid(), CapabilityKind.ScreenUnderstanding, now, now.AddSeconds(5),
             preview ? "user-preview" : "scene-hints");
         var grant = await leases.HandleAsync(new CapabilityLeaseGrant(1, Guid.NewGuid(), now, lease), token);
-        if (grant.Result != CapabilityLeaseResult.Accepted) return Unavailable;
-        SceneSample result = Unavailable;
+        if (grant.Result != CapabilityLeaseResult.Accepted) return Problem(SceneReadIssue.Permission);
+        SceneSample result = Problem(SceneReadIssue.Unavailable);
         CapabilityLeaseAcknowledgement revoked;
         try
         {
             if (preview)
             {
                 var authorization = await gate.AuthorizeForegroundAsync(token);
-                if (!authorization.IsAllowed || !leases.GetSnapshot(lease.Capability).IsEnabled) return Unavailable;
-                var capture = await WindowsGraphicsCaptureFrameGrabber.CaptureAsync(authorization.WindowHandle,
-                    new WindowsGraphicsCaptureLimits(4096, 32L * 1024 * 1024), TimeSpan.FromSeconds(2), token);
+                if (!authorization.IsAllowed)
+                    return Problem(IssueForAuthorization(authorization.SensitivityReason));
+                if ((target != 0 && target != authorization.WindowHandle)
+                    || !leases.GetSnapshot(lease.Capability).IsEnabled)
+                    return Problem(SceneReadIssue.WindowChanged);
+                var capture = await CaptureWithRetryAsync(authorization.WindowHandle, token);
                 using var frame = capture.Frame;
-                if (capture.Status != WindowsGraphicsCaptureStatus.Captured || frame == null) return Unavailable;
+                if (capture.Status != WindowsGraphicsCaptureStatus.Captured || frame == null)
+                    return Problem(IssueForCapture(capture.Status));
+                var encoded = Encode(frame);
+                if (encoded == null) return Problem(SceneReadIssue.EncodeFailed);
                 var check = await gate.AuthorizeForegroundAsync(token);
-                if (!check.IsAllowed || authorization.WindowHandle != check.WindowHandle) return Unavailable;
-                result = new(SceneKind.Unknown, false, false, Encode(frame));
+                if (!check.IsAllowed)
+                {
+                    Array.Clear(encoded);
+                    return Problem(IssueForAuthorization(check.SensitivityReason));
+                }
+                if (authorization.WindowHandle != check.WindowHandle)
+                {
+                    Array.Clear(encoded);
+                    return Problem(SceneReadIssue.WindowChanged);
+                }
+                result = new(SceneKind.Unknown, false, false, encoded, authorization.WindowHandle);
             }
             else
             {
@@ -96,8 +119,62 @@ public sealed class SceneServer(CapabilityLeaseCoordinator leases, WindowActivit
         }
         if (revoked.Result == CapabilityLeaseResult.Revoked && !leases.IsEmergencyStopped) return result;
         if (result.Preview != null) Array.Clear(result.Preview);
-        return Unavailable;
+        return Problem(SceneReadIssue.Permission);
     }
+
+    private static SceneSample Problem(SceneReadIssue issue) =>
+        new(SceneKind.Unknown, true, true, Issue: issue);
+
+    private static async ValueTask<WindowsGraphicsCaptureResult> CaptureWithRetryAsync(
+        nint windowHandle,
+        CancellationToken token)
+    {
+        WindowsGraphicsCaptureResult capture = default!;
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            capture = await WindowsGraphicsCaptureFrameGrabber.CaptureAsync(
+                windowHandle,
+                new WindowsGraphicsCaptureLimits(),
+                TimeSpan.FromSeconds(3),
+                token);
+            if (capture.Status is not (
+                    WindowsGraphicsCaptureStatus.Failed
+                    or WindowsGraphicsCaptureStatus.DeviceLost
+                    or WindowsGraphicsCaptureStatus.TimedOut))
+                return capture;
+            capture.Frame?.Dispose();
+            if (attempt < 2) await Task.Delay(120 * (attempt + 1), token);
+        }
+        return capture;
+    }
+
+    private static SceneReadIssue IssueForAuthorization(WindowSensitivityReason reason) => reason switch
+    {
+        WindowSensitivityReason.PasswordField
+            or WindowSensitivityReason.PasswordManager
+            or WindowSensitivityReason.PaymentOrBanking
+            or WindowSensitivityReason.MeetingOrScreenSharing
+            or WindowSensitivityReason.SensitiveTitleMarker => SceneReadIssue.ProtectedContent,
+        WindowSensitivityReason.UiAutomationUnavailable => SceneReadIssue.VerificationUnavailable,
+        WindowSensitivityReason.PetSelf
+            or WindowSensitivityReason.UserBlacklist
+            or WindowSensitivityReason.BlockedApplication
+            or WindowSensitivityReason.BlockedWindowClass
+            or WindowSensitivityReason.RemoteSession => SceneReadIssue.PolicyBlocked,
+        _ => SceneReadIssue.Unavailable
+    };
+
+    private static SceneReadIssue IssueForCapture(WindowsGraphicsCaptureStatus status) => status switch
+    {
+        WindowsGraphicsCaptureStatus.FrameTooLarge => SceneReadIssue.FrameTooLarge,
+        WindowsGraphicsCaptureStatus.ProtectedOrBlack => SceneReadIssue.ProtectedContent,
+        WindowsGraphicsCaptureStatus.AccessDenied => SceneReadIssue.AccessDenied,
+        WindowsGraphicsCaptureStatus.TimedOut => SceneReadIssue.Timeout,
+        WindowsGraphicsCaptureStatus.Unsupported => SceneReadIssue.Unsupported,
+        WindowsGraphicsCaptureStatus.WindowUnavailable => SceneReadIssue.WindowChanged,
+        WindowsGraphicsCaptureStatus.Captured => SceneReadIssue.Unavailable,
+        _ => SceneReadIssue.CaptureFailed
+    };
 
     private static byte[]? Encode(CapturedScreenFrame frame)
     {

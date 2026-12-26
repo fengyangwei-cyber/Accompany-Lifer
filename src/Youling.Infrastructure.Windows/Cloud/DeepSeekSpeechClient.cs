@@ -49,15 +49,21 @@ public sealed class DeepSeekSpeechClient : IDisposable
         }
     }
 
-    public async Task<string> RecognizeAsync(ReadOnlyMemory<byte> pcm48k, CancellationToken token)
+    public Task<string> RecognizeAsync(ReadOnlyMemory<byte> pcm48k, CancellationToken token) =>
+        RecognizeAsync(pcm48k, token, reserveUsage: true);
+
+    public async Task<string> RecognizeAsync(ReadOnlyMemory<byte> pcm48k, CancellationToken token, bool reserveUsage)
     {
         if (pcm48k.Length < 9_600 || pcm48k.Length > 16_000_000 || pcm48k.Length % 2 != 0)
             return "";
         using var wav = WrapWave(pcm48k.Span);
-        return await RecognizeWaveAsync(wav.ToArray(), token);
+        return await RecognizeWaveAsync(wav.ToArray(), token, reserveUsage);
     }
 
-    public async Task<string> RecognizeWaveAsync(ReadOnlyMemory<byte> wave, CancellationToken token)
+    public Task<string> RecognizeWaveAsync(ReadOnlyMemory<byte> wave, CancellationToken token) =>
+        RecognizeWaveAsync(wave, token, reserveUsage: true);
+
+    public async Task<string> RecognizeWaveAsync(ReadOnlyMemory<byte> wave, CancellationToken token, bool reserveUsage)
     {
         var (policy, key) = Ready();
         var bytes = wave.ToArray();
@@ -65,13 +71,32 @@ public sealed class DeepSeekSpeechClient : IDisposable
             bytes[2] != 'F' || bytes[3] != 'F' || bytes[8] != 'W' || bytes[9] != 'A' ||
             bytes[10] != 'V' || bytes[11] != 'E')
             throw new DeepSeekSpeechException("bad_request", "录音不是有效的 WAV 文件。");
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await RecognizeRequestAsync(bytes, policy, key, token, reserveUsage);
+            }
+            catch (DeepSeekSpeechException ex) when (attempt == 0 &&
+                ex.Code is "network" or "busy" or "unavailable")
+            {
+                // 连接被重置或服务暂时过载时，一句短语音重送一次即可恢复。
+                // 鉴权、额度、超时和内容错误都不重试，避免等待或重复计费。
+                await Task.Delay(320, token);
+            }
+        }
+    }
+
+    private async Task<string> RecognizeRequestAsync(byte[] bytes, CloudPreferences policy, string key,
+        CancellationToken token, bool reserveUsage)
+    {
         using var form = new MultipartFormDataContent();
         using var audio = new ByteArrayContent(bytes);
         audio.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
         form.Add(audio, "file", "dictation.wav");
         using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/tools/asr") { Content = form };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
-        using var response = await SendAsync(request, policy, TimeSpan.FromSeconds(35), token);
+        using var response = await SendAsync(request, policy, TimeSpan.FromSeconds(35), token, reserveUsage);
         try
         {
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
@@ -177,10 +202,10 @@ public sealed class DeepSeekSpeechClient : IDisposable
     }
 
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CloudPreferences policy,
-        TimeSpan timeout, CancellationToken token)
+        TimeSpan timeout, CancellationToken token, bool reserveUsage = true)
     {
         token.ThrowIfCancellationRequested();
-        try { _ledger.Record(DateTime.Now, policy); }
+        try { _ledger.Record(DateTime.Now, policy, reserve: reserveUsage); }
         catch (InvalidOperationException ex) { throw new DeepSeekSpeechException("quota", ex.Message, ex); }
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(timeout);

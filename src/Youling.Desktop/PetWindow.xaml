@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="有灵 · 桌面伙伴"
-        Width="220"
+        Width="280"
         Height="220"
         AllowsTransparency="True"
         Background="Transparent"
@@ -11,14 +11,81 @@
         ShowInTaskbar="False"
         Topmost="True"
         WindowStyle="None">
-    <Grid>
-        <Image x:Name="SurfaceImage"
-               Cursor="Hand"
-               MouseLeftButtonDown="Body_MouseLeftButtonDown"
-               MouseRightButtonUp="Surface_MouseRightButtonUp"
-               Stretch="Fill" />
-        <Border x:Name="Note" Visibility="Collapsed" CornerRadius="12" Background="#FFF9F0" Padding="10,6" VerticalAlignment="Top" IsHitTestVisible="False">
-            <TextBlock x:Name="NoteText" Foreground="#255649" FontSize="12" TextWrapping="Wrap" TextAlignment="Center"/>
+    <Window.Resources>
+        <ResourceDictionary Source="/Youling.Desktop;component/PetMenu.xaml"/>
+    </Window.Resources>
+    <Grid x:Name="LayoutRoot">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="LeadColumn" Width="0"/>
+            <ColumnDefinition x:Name="TrailColumn" Width="280"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="PetRow" Height="220"/>
+            <RowDefinition x:Name="InputRow" Height="0"/>
+        </Grid.RowDefinitions>
+        <Grid x:Name="PetContent" Grid.Row="0" Grid.Column="1">
+            <Image x:Name="SurfaceImage" Width="220" Height="220" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Cursor="Hand"
+                   MouseLeftButtonDown="Body_MouseLeftButtonDown"
+                   MouseRightButtonUp="Surface_MouseRightButtonUp"
+                   Stretch="Fill" />
+            <Border x:Name="SceneBadge" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                    Background="#ED243961" Padding="10,4" CornerRadius="11" IsHitTestVisible="False">
+                <TextBlock x:Name="SceneLabel" FontSize="11" Foreground="White" MaxWidth="190" TextTrimming="CharacterEllipsis"/>
+            </Border>
+        </Grid>
+        <Border x:Name="Note" Grid.RowSpan="2" Grid.Column="0" Visibility="Collapsed" CornerRadius="20"
+                BorderBrush="#CFE2E5" BorderThickness="1" Padding="15,12"
+                VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="8,15,12,15"
+                MaxHeight="198" IsHitTestVisible="False">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#FFFFFFFF" Offset="0"/>
+                    <GradientStop Color="#FFF3FAFA" Offset=".58"/>
+                    <GradientStop Color="#FFEAF6F7" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity=".18" Color="#274B63"/>
+            </Border.Effect>
+            <StackPanel>
+                <Grid x:Name="NoteKickerRow" Visibility="Collapsed" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="NoteBadge" Width="29" Height="29" CornerRadius="9" Background="#E7B455"
+                            Margin="0,0,9,0">
+                        <TextBlock x:Name="NoteGlyph" Foreground="White" FontSize="13" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="NoteKicker" Foreground="#244C5C" FontSize="12" FontWeight="SemiBold"/>
+                        <TextBlock Text="鲸鲸的小剧场" Foreground="#83A0A7" FontSize="10" Margin="0,1,0,0"/>
+                    </StackPanel>
+                </Grid>
+                <TextBlock x:Name="NoteText" Foreground="#294B43" FontSize="13" LineHeight="21" TextWrapping="Wrap"
+                           TextAlignment="Left" TextTrimming="CharacterEllipsis" MaxHeight="154"/>
+            </StackPanel>
+        </Border>
+        <Border x:Name="InputBar" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Margin="8,4,8,8" CornerRadius="20" Padding="4"
+                Background="#F5FFFFFF" BorderBrush="#D2E1DB" BorderThickness="1">
+            <DockPanel LastChildFill="True">
+                <Button x:Name="CollapseInputButton" DockPanel.Dock="Left" Content="×" Width="26" Padding="0,6"
+                        Margin="0,0,3,0" Click="CollapseInput_Click" ToolTip="收起输入栏"/>
+                <Button x:Name="PetTalkButton" DockPanel.Dock="Left" Content="说话" Width="48" Padding="0,6"
+                        Margin="0,0,4,0" Click="PetTalk_Click" ToolTip="开启语音输入，说完自动发送"/>
+                <Button x:Name="PetSendButton" DockPanel.Dock="Right" Content="发送" Width="48" Padding="0,6"
+                        Margin="4,0,0,0" Click="PetSend_Click" ToolTip="发送给桌宠"/>
+                <Grid Margin="4,0">
+                    <TextBlock x:Name="InputHint" Text="对它说点什么…" VerticalAlignment="Center"
+                               Foreground="#80928C" FontSize="12" IsHitTestVisible="False"/>
+                    <TextBox x:Name="PetInput" AutomationProperties.Name="对桌宠说话" MaxLength="500"
+                             BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center"
+                             TextChanged="PetInput_TextChanged" KeyDown="PetInput_KeyDown"
+                             PreviewMouseLeftButtonDown="PetInput_Click"/>
+                </Grid>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

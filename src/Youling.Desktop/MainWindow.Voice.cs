@@ -24,6 +24,8 @@ public partial class MainWindow
     private int _audioPlayCount;
     private TaskCompletionSource? _finish;
     private bool _dictating;
+    private bool _dictateForPet;
+    private bool _dictatedDraft;
     private readonly DispatcherTimer _hold = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private static bool VoiceAvailable => DictationClient.Pipe != null;
 
@@ -43,22 +45,38 @@ public partial class MainWindow
         else StartDictation(false);
     }
 
-    private async void StartDictation(bool hold)
+    private void DictationMessage(string text)
     {
+        Feedback.Text = text;
+        if (_dictateForPet && _petProbe != null)
+        {
+            _petProbe.ShowNote(text);
+            _dismissAt = Environment.TickCount64 + 7000;
+        }
+    }
+
+    private async void StartDictation(bool hold, bool fromPet = false)
+    {
+        _dictateForPet = fromPet;
+        _dictatedDraft = false;
         if (!_ready || _closed || _paused || _dictating || !IsEnabled) return;
         StopLive();
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        Activate();
+        if (!fromPet)
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+        }
         if (!_preferences.AllowDictation || DictationClient.Pipe is not { } pipe)
         {
-            Feedback.Text = "语音输入未启用，请检查伙伴设置或使用启动脚本。";
+            DictationMessage("语音输入未启用，请检查伙伴设置或使用启动脚本。");
             return;
         }
         if (!CloudSpeechReady)
         {
-            Feedback.Text = "请先在 DeepSeek 设置中启用云端语音识别。";
+            DictationMessage("请先在 云端设置中启用云端语音识别。");
             return;
         }
+        if (!CheckBudget()) return;
         StopReading();
         if (!string.IsNullOrWhiteSpace(Message.Text))
         {
@@ -82,6 +100,7 @@ public partial class MainWindow
         }
         UpdateActions();
         Feedback.Text = "正在连接本机麦克风…";
+        var partialShown = "";
         try
         {
             var result = DictationClient.ListenAsync(pipe, finish.Task, () =>
@@ -90,34 +109,91 @@ public partial class MainWindow
                 Feedback.Text = "正在听 · 最多 10 秒，点击「说完了」结束，Esc 取消。";
                 _ = RefreshPrivacyAsync();
                 if (!_safety) Pose(PetExpression.Curious, PetMotionCue.Observe);
-            }, operation.Token);
+            }, operation.Token, progress: partial =>
+            {
+                void ApplyPartial()
+                {
+                    if (_closed || operation != _operation || string.IsNullOrWhiteSpace(partial)) return;
+                    partialShown = partial;
+                    if (_dictateForPet)
+                    {
+                        _petProbe?.SetInput(partial);
+                        _petProbe?.ShowNote(partial);
+                    }
+                    else
+                    {
+                        Message.Text = partial;
+                        Message.CaretIndex = partial.Length;
+                    }
+                    Feedback.Text = "正在边说边转写…说完会自动校正。";
+                }
+                if (Dispatcher.CheckAccess()) ApplyPartial();
+                else _ = Dispatcher.InvokeAsync(ApplyPartial);
+            });
             if (await Task.WhenAny(result, finish.Task, Task.Delay(10500, operation.Token)) != result &&
                 _operation == operation)
-                Feedback.Text = "正在交给 DeepSeek 转写…";
+                Feedback.Text = "正在听写…";
             var text = await result;
             if (_closed || operation != _operation) return;
-            if (text.Length == 0) { Feedback.Text = "没听清，试试再说一遍或打字。"; return; }
-            if (SpokenControl.Parse(text) is SpokenAction.Mute or SpokenAction.StopMic or SpokenAction.Quiet
+            if (text.Length == 0) { DictationMessage("没听清，试试再说一遍或打字。"); return; }
+            if (SpokenControl.Parse(text, _preferences.Name) is SpokenAction.LookNow or SpokenAction.ConfirmLook
+                or SpokenAction.Mute or SpokenAction.StopMic or SpokenAction.Quiet
                 or SpokenAction.QuietBriefly or SpokenAction.PauseHour or SpokenAction.StopScreen ||
+                EverydayContext.Answer(text, _preferences.Name, DateTimeOffset.Now) != null ||
                 LocalReply.Respond(text).Motion == PetMotionCue.SeriousSit)
             {
+                _dictateForPet = false;
                 _dictating = false;
-                Respond(text);
+                RespondFromVoice(text);
+                return;
+            }
+            if (_music.Parse(text) != null)
+            {
+                _dictating = false;
+                RespondFromVoice(text);
+                return;
+            }
+            if (_dictateForPet)
+            {
+                _dictateForPet = false;
+                _dictating = false;
+                _petProbe?.SetInput("");
+                RespondFromVoice(text);
                 return;
             }
             Message.Text = text;
             Message.CaretIndex = text.Length;
+            _dictatedDraft = true;
             Message.Focus();
             Feedback.Text = "已转写，请核对文字，回车发送。";
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException
-            or UnauthorizedAccessException)
+            or InvalidDataException or UnauthorizedAccessException)
         {
-            if (operation == _operation) Feedback.Text = "听写未完成，请检查麦克风权限和感知服务。";
+            if (operation == _operation)
+            {
+                if (partialShown.Length > 0 && !_dictateForPet)
+                {
+                    Message.Text = partialShown;
+                    Message.CaretIndex = partialShown.Length;
+                    _dictatedDraft = true;
+                    DictationMessage("识别没有完整结束，已保留刚才实时出现的文字，请核对后使用。");
+                }
+                else DictationMessage("听写未完成，请检查麦克风权限和感知服务。");
+            }
         }
         catch (DictationCloudException ex)
         {
-            if (operation == _operation) Feedback.Text = CloudSpeechMessage(ex.Code);
+            if (operation == _operation)
+            {
+                if (partialShown.Length > 0 && !_dictateForPet)
+                {
+                    Message.Text = partialShown;
+                    Message.CaretIndex = partialShown.Length;
+                    _dictatedDraft = true;
+                }
+                DictationMessage(CloudSpeechMessage(ex.Code));
+            }
         }
         finally
         {
@@ -126,6 +202,7 @@ public partial class MainWindow
                 _operation = null;
                 _finish = null;
                 _dictating = false;
+                _dictateForPet = false;
                 _hold.Stop();
                 UpdateActions();
                 ShowMode();
@@ -141,7 +218,7 @@ public partial class MainWindow
 
     private void Read_Click(object sender, RoutedEventArgs e)
     {
-        if (_prompt != null) StopReading();
+        if (_prompt != null) { ResetPhrases(); StopReading(); }
         else if (_live == null) ReadAnswer();
     }
 
@@ -150,17 +227,33 @@ public partial class MainWindow
         if (_paused || _operation != null || _closed) return;
         if (!CloudSpeechReady)
         {
-            Feedback.Text = "请先在 DeepSeek 设置中启用云端语音朗读。";
+            Feedback.Text = "请先在 云端设置中启用云端语音朗读。";
             return;
         }
-        VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
-        var session = BeginSpeechStream(VoiceLeadCache.SelectKindForReply(ReplyBody.Text));
-        if (session != null) CompleteSpeechStream(session, ReplyBody.Text);
+        var session = BeginSpeechStream();
+        if (session != null)
+        {
+            PresentReply(ReplyBody.Text, true, false);
+            CompleteSpeechStream(session, ReplyBody.Text);
+        }
     }
 
-    private SpeechStreamSession? BeginSpeechStream(VoiceLeadKind leadKind)
+    private bool SpeakCompanionReply(string text, bool live = false)
     {
-        if (!CloudSpeechReady) return null;
+        if (string.IsNullOrWhiteSpace(text) || _closed || Frozen ||
+            (!live && !_preferences.ReadAloud) || !CloudSpeechReady)
+            return false;
+        var spoken = text.Trim();
+        if (spoken.Length > 1200) spoken = spoken[..1200] + "……";
+        var session = BeginSpeechStream();
+        if (session == null) return false;
+        CompleteSpeechStream(session, spoken);
+        return true;
+    }
+
+    private SpeechStreamSession? BeginSpeechStream()
+    {
+        if (!CloudSpeechReady || !CheckBudget()) return null;
         StopReading();
         _speechStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         _audioPlayCount = 0;
@@ -168,9 +261,8 @@ public partial class MainWindow
         _prompt = new object();
         var job = new CancellationTokenSource(TimeSpan.FromSeconds(95));
         _speechJob = job;
-        var session = new SpeechStreamSession(serial, job, leadKind);
+        var session = new SpeechStreamSession(serial, job);
         _speechStream = session;
-        SetMouth(true);
         UpdateActions();
         Feedback.Text = "我在想，也在准备开口…";
         session.Run = RunSpeechStreamAsync(session);
@@ -185,99 +277,84 @@ public partial class MainWindow
             session.NativeText.Writer.TryWrite(cumulative[session.RawFedLength..]);
             session.RawFedLength = cumulative.Length;
         }
-        foreach (var chunk in session.Chunker.Feed(cumulative)) session.Text.Writer.TryWrite(chunk);
     }
 
     private void CompleteSpeechStream(SpeechStreamSession session, string answer)
     {
         if (session.Job.IsCancellationRequested) return;
-        foreach (var chunk in session.Chunker.Complete(answer)) session.Text.Writer.TryWrite(chunk);
-        session.Text.Writer.TryComplete();
+        FeedSpeechStream(session, answer);
+        session.Final.TrySetResult(answer);
         session.NativeText.Writer.TryComplete();
     }
 
     private async Task RunSpeechStreamAsync(SpeechStreamSession session)
     {
         var token = session.Job.Token;
-        var finishedByFallback = false;
-        string? leadFile = null;
-        Task? leadPlayback = null;
+        string? error = null;
+        var profile = VoiceProfile();
+        int volume = _preferences.Volume;
         try
         {
-            var profile = VoiceProfile();
-            var directory = Path.Combine(Path.GetTempPath(), "Youling", "voice");
-            Directory.CreateDirectory(directory);
-            if (VoiceLeadCache.TryCopyLead(profile, session.LeadKind, directory, out var copiedLead))
+            try
             {
-                leadFile = copiedLead;
-                session.LeadAlreadyPlayed = true;
-                leadPlayback = PlayAndWaitAsync(leadFile, token);
+                await Task.Run(async () =>
+                {
+                    using var client = new DeepSeekSpeechClient();
+                    await using var pcm = await client.OpenPcmStreamAsync(profile.ApiVoice, token);
+                    using var player = new PcmStreamPlayer(volume, () =>
+                    {
+                        session.NativePlaybackStarted = true;
+                        _ = Dispatcher.InvokeAsync(() =>
+                        {
+                            if (_closed || session.Serial != _speechSerial) return;
+                            ReportAudioStarted();
+                            SetMouth(true);
+                            Feedback.Text = "正在朗读…";
+                        });
+                    });
+                    using var transfer = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    var send = SendPcmTextAsync(session, pcm, transfer.Token);
+                    var receive = ReceivePcmAndPlayAsync(pcm, player, transfer.Token);
+                    var first = await Task.WhenAny(send, receive);
+                    if (!first.IsCompletedSuccessfully) transfer.Cancel();
+                    await Task.WhenAll(send, receive);
+                    await player.CompleteAsync(token);
+                }, token);
             }
-            using var client = new DeepSeekSpeechClient();
-            await using var pcm = await client.OpenPcmStreamAsync(profile.ApiVoice, token);
-            using var player = new PcmStreamPlayer(profile, _preferences.Volume, () =>
+            catch (Exception ex) when (!token.IsCancellationRequested &&
+                (ex is DeepSeekSpeechException { Code: "network" or "timeout" or "stream_error" } ||
+                 ex is System.Net.WebSockets.WebSocketException or IOException or OperationCanceledException))
             {
-                session.NativePlaybackStarted = true;
-                ReportAudioStarted();
-                Feedback.Text = "正在用 DeepSeek 实时语音回应…";
-            }, deferStart: leadPlayback != null);
-            var send = SendPcmTextAsync(session, pcm, token);
-            var receive = ReceivePcmAndPlayAsync(pcm, player, token);
-            if (leadPlayback != null)
-            {
-                await leadPlayback;
-                leadPlayback = null;
-                if (leadFile != null) TryDelete(leadFile);
-                leadFile = null;
-                player.Start();
+                // 完整录音合成不依赖长连接；首包失败可直接接上，中途断流则重读整段，
+                // 保证不会在句中被截断。正常完成的长连接不会进入这里。
+                var answer = await session.Final.Task.WaitAsync(token);
+                if (!CheckBudget()) { error = Feedback.Text; return; }
+                if (session.NativePlaybackStarted) Feedback.Text = "朗读连接中断，正在从头接上…";
+                var path = Path.Combine(Path.GetTempPath(), $"youling-{Guid.NewGuid():N}.wav");
+                try
+                {
+                    await NeuralVoiceService.SynthesizeAsync(answer, _preferences, path, token);
+                    token.ThrowIfCancellationRequested();
+                    SetMouth(true);
+                    await PlayAndWaitAsync(path, token);
+                }
+                finally { TryDelete(path); }
             }
-            var first = await Task.WhenAny(send, receive);
-            if (first.IsFaulted) session.Job.Cancel();
-            await Task.WhenAll(send, receive);
-            await player.CompleteAsync(token);
         }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) when (IsStreamFallbackError(ex) && !session.NativePlaybackStarted &&
-            !token.IsCancellationRequested)
-        {
-            // 连接或首包失败时退回短句 WAV 播放；已经开始出声后不重播，避免重复说话。
-            if (Environment.GetEnvironmentVariable("YOULING_VERIFY") == "1")
-                Console.WriteLine($"Native PCM fallback: {ex.GetType().Name}: {ex.Message}");
-            if (leadPlayback != null)
-            {
-                try { await leadPlayback; }
-                catch (Exception leadError) when (leadError is OperationCanceledException or IOException
-                    or InvalidOperationException or COMException) { }
-                leadPlayback = null;
-            }
-            if (leadFile != null)
-            {
-                TryDelete(leadFile);
-                leadFile = null;
-            }
-            await RunFallbackSpeechStreamAsync(session);
-            finishedByFallback = true;
-        }
-        catch (DeepSeekSpeechException ex)
-        {
-            if (!_closed && session.Serial == _speechSerial)
-                Feedback.Text = CloudSpeechMessage(ex.Code);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
-            or ArgumentException or UriFormatException or COMException or System.Net.WebSockets.WebSocketException)
-        {
-            if (!_closed && session.Serial == _speechSerial)
-                Feedback.Text = "朗读未完成，仍可阅读文字。";
-        }
+        catch (OperationCanceledException) { error = "朗读超时或已停止。"; }
+        catch (DeepSeekSpeechException ex) { error = CloudSpeechMessage(ex.Code); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+            or InvalidOperationException or ArgumentException or UriFormatException or COMException
+            or System.Text.Json.JsonException or System.Net.WebSockets.WebSocketException
+            or System.Net.Http.HttpRequestException or NotSupportedException)
+        { error = "朗读未完成，仍可阅读文字。"; }
         finally
         {
-            if (leadFile != null) TryDelete(leadFile);
-            if (!finishedByFallback && !_closed && session.Serial == _speechSerial)
-                _ = Dispatcher.InvokeAsync(() => FinishSpeech(session.Serial));
+            if (!_closed && session.Serial == _speechSerial) FinishSpeech(session.Serial, error);
         }
     }
 
-    private async Task SendPcmTextAsync(SpeechStreamSession session, DeepSeekPcmSession pcm,
+    private static async Task SendPcmTextAsync(SpeechStreamSession session, DeepSeekPcmSession pcm,
         CancellationToken token)
     {
         await foreach (var delta in session.NativeText.Reader.ReadAllAsync(token)) pcm.EnqueueText(delta);
@@ -287,48 +364,10 @@ public partial class MainWindow
     private static async Task ReceivePcmAndPlayAsync(DeepSeekPcmSession pcm, PcmStreamPlayer player,
         CancellationToken token)
     {
-        while (await pcm.ReceivePcmAsync(token) is { } chunk) player.AddPcm(chunk);
-    }
-
-    private static bool IsStreamFallbackError(Exception ex) =>
-        ex is DeepSeekSpeechException or System.Net.WebSockets.WebSocketException or IOException
-            or InvalidOperationException or COMException;
-
-    private async Task RunFallbackSpeechStreamAsync(SpeechStreamSession session)
-    {
-        var token = session.Job.Token;
-        string? currentFile = null;
-        try
+        while (await pcm.ReceivePcmAsync(token) is { } chunk)
         {
-            var produce = ProduceSpeechFilesAsync(session, token);
-            var consume = ConsumeSpeechFilesAsync(session, token, async file =>
-            {
-                currentFile = file;
-                await PlayAndWaitAsync(file, token);
-                currentFile = null;
-            });
-            var first = await Task.WhenAny(produce, consume);
-            if (first.IsFaulted) session.Job.Cancel();
-            await Task.WhenAll(produce, consume);
-        }
-        catch (OperationCanceledException) { }
-        catch (DeepSeekSpeechException ex)
-        {
-            if (!_closed && session.Serial == _speechSerial)
-                Feedback.Text = CloudSpeechMessage(ex.Code);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
-            or ArgumentException or UriFormatException or COMException)
-        {
-            if (!_closed && session.Serial == _speechSerial)
-                Feedback.Text = "朗读未完成，仍可阅读文字。";
-        }
-        finally
-        {
-            while (session.Audio.Reader.TryRead(out var pending)) TryDelete(pending);
-            if (currentFile != null) TryDelete(currentFile);
-            if (!_closed && session.Serial == _speechSerial)
-                _ = Dispatcher.InvokeAsync(() => FinishSpeech(session.Serial));
+            await player.WaitForSpaceAsync(chunk.Length, token);
+            player.AddPcm(chunk);
         }
     }
 
@@ -344,61 +383,6 @@ public partial class MainWindow
         }
     }
 
-    private async Task ProduceSpeechFilesAsync(SpeechStreamSession session, CancellationToken token)
-    {
-        var directory = Path.Combine(Path.GetTempPath(), "Youling", "voice");
-        Directory.CreateDirectory(directory);
-        try
-        {
-            if (!session.LeadAlreadyPlayed &&
-                VoiceLeadCache.TryCopyLead(VoiceProfile(), session.LeadKind, directory, out var lead))
-            {
-                await session.Audio.Writer.WriteAsync(lead, token);
-                Feedback.Text = "我在听，也在整理回答…";
-            }
-            await foreach (var chunk in session.Text.Reader.ReadAllAsync(token))
-            {
-                var path = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".wav");
-                try
-                {
-                    await NeuralVoiceService.SynthesizeAsync(chunk, _preferences, path, token);
-                    token.ThrowIfCancellationRequested();
-                    await session.Audio.Writer.WriteAsync(path, token);
-                    if (session.Serial == _speechSerial && !_closed)
-                        _ = Dispatcher.InvokeAsync(() => Feedback.Text = "正在用自然语音回应…");
-                }
-                catch
-                {
-                    TryDelete(path);
-                    throw;
-                }
-            }
-            session.Audio.Writer.TryComplete();
-        }
-        catch (Exception ex)
-        {
-            session.Audio.Writer.TryComplete(ex);
-            throw;
-        }
-    }
-
-    private async Task ConsumeSpeechFilesAsync(SpeechStreamSession session, CancellationToken token,
-        Func<string, Task> played)
-    {
-        try
-        {
-            await foreach (var path in session.Audio.Reader.ReadAllAsync(token))
-            {
-                try { await played(path); }
-                finally { TryDelete(path); }
-            }
-        }
-        catch (Exception ex)
-        {
-            if (ex is not OperationCanceledException) throw;
-        }
-    }
-
     private async Task PlayAndWaitAsync(string path, CancellationToken token)
     {
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -406,7 +390,7 @@ public partial class MainWindow
         await Dispatcher.InvokeAsync(() =>
         {
             ReportAudioStarted();
-            player = new MediaPlayer { Volume = _preferences.Volume / 100d, SpeedRatio = VoiceProfile().Speed };
+            player = new MediaPlayer { Volume = _preferences.Volume / 100d };
             _player = player;
             _speechFile = path;
             player.MediaEnded += (_, _) => finished.TrySetResult();
@@ -430,41 +414,43 @@ public partial class MainWindow
 
     private NeuralVoiceProfile VoiceProfile() => NeuralVoiceCatalog.Resolve(_preferences.Voice);
 
-    private sealed class SpeechStreamSession(int serial, CancellationTokenSource job, VoiceLeadKind leadKind)
+    private sealed class SpeechStreamSession(int serial, CancellationTokenSource job)
     {
         private int _cancelled;
         public int Serial { get; } = serial;
-        public VoiceLeadKind LeadKind { get; } = leadKind;
         public CancellationTokenSource Job { get; } = job;
-        public StreamingTextChunker Chunker { get; } = new();
+        public TaskCompletionSource<string> Final { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Channel<string> NativeText { get; } = Channel.CreateUnbounded<string>();
         public int RawFedLength { get; set; }
         public bool NativePlaybackStarted { get; set; }
-        public bool LeadAlreadyPlayed { get; set; }
-        public Channel<string> Text { get; } = Channel.CreateUnbounded<string>();
-        public Channel<string> Audio { get; } = Channel.CreateUnbounded<string>();
         public Task Run { get; set; } = Task.CompletedTask;
         public void Cancel()
         {
             if (Interlocked.Exchange(ref _cancelled, 1) != 0) return;
-            Text.Writer.TryComplete();
+            Final.TrySetCanceled();
             NativeText.Writer.TryComplete();
             try { Job.Cancel(); }
             catch (ObjectDisposedException) { }
         }
     }
 
-    private static string CloudSpeechMessage(string code) => code switch
+    private string CloudSpeechMessage(string code) => code switch
     {
         "not_configured" => "请先启用 DeepSeek 并保存 API Key。",
-        "permission" => "请先在 DeepSeek 设置中勾选允许使用云端语音。",
-        "quota" => "今日或本月 DeepSeek 次数已用完，请在设置中调整上限。",
+        "permission" => "请先在 云端设置中勾选允许使用云端语音。",
+        "quota" => LimitMessage() ?? "云端调用次数已用完。",
         "auth" => "DeepSeek 密钥无效或没有语音工具权限。",
         "busy" => "DeepSeek 语音请求较多，请稍后重试。",
-        "timeout" or "network" => "连接 DeepSeek 语音超时，请检查网络后重试。",
+        "timeout" => "等待 DeepSeek 语音响应超时，请再试一次。",
+        "network" => "这条语音没有完整传到 DeepSeek，请检查网络后再试。",
+        "unavailable" => "DeepSeek 语音服务正忙，刚才的录音已释放，请稍后重试。",
+        "stream_error" => "流式朗读连接中断，完整朗读也未能接上，请点朗读重试。",
+        "invalid_result" => "这次没有听清，请靠近一点再说一遍。",
+        "incomplete_audio" => "朗读音频没有完整返回，请点朗读重试。",
+        "key_store" => "无法读取已保存的语音密钥，请到云端设置重新保存。",
         "too_large" => "这段录音超过了 DeepSeek 的长度上限。",
         "bad_request" => "DeepSeek 未能处理这段声音或文字。",
-        _ => "DeepSeek 语音暂时不可用，请稍后重试。"
+        _ => "这次语音没有完成，录音和麦克风都已释放，可以再试一次。"
     };
 
     private void StopReading()
@@ -482,7 +468,7 @@ public partial class MainWindow
         if (!_closed) UpdateActions();
     }
 
-    private void FinishSpeech(int serial)
+    private void FinishSpeech(int serial, string? error)
     {
         if (serial != _speechSerial || _prompt == null) return;
         _prompt = null;
@@ -493,7 +479,8 @@ public partial class MainWindow
         SetMouth(false);
         if (!_closed)
         {
-            Feedback.Text = "已朗读。";
+            Feedback.Text = error ?? "已朗读。";
+            if (error != null && _live != null) StopLive();
             UpdateActions();
         }
     }
@@ -519,6 +506,9 @@ public partial class MainWindow
 
     private void SetMouth(bool speaking)
     {
+        _speakingNow = speaking;
+        if (speaking && _shown == 1 && _phrases.Count > 0)
+            _nextPhrase = Environment.TickCount64 + Math.Clamp(300 + _phrases[0].Length * 205, 1200, 12500);
         _portrait?.SetSpeaking(speaking);
         _petProbe?.SetSpeaking(speaking);
         if (!speaking) _portrait?.Render(.35f);

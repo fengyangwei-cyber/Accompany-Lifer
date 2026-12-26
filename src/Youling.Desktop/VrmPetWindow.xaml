@@ -5,7 +5,44 @@
  Title="有灵 · VRM 桌面伙伴" Width="320" Height="430"
  AllowsTransparency="True" Background="Transparent" WindowStyle="None"
  ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="False">
- <Grid Background="Transparent">
-  <wv2:WebView2 x:Name="Surface" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+    <Window.Resources>
+        <ResourceDictionary Source="/Youling.Desktop;component/PetMenu.xaml"/>
+    </Window.Resources>
+ <Grid x:Name="LayoutRoot" Background="Transparent">
+  <Grid.ColumnDefinitions>
+   <ColumnDefinition x:Name="LeadColumn" Width="0"/>
+   <ColumnDefinition x:Name="TrailColumn" Width="320"/>
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+   <RowDefinition x:Name="ModelRow" Height="430"/>
+   <RowDefinition x:Name="InputRow" Height="0"/>
+  </Grid.RowDefinitions>
+  <wv2:WebView2 x:Name="Surface" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+  <Border x:Name="Note" Grid.RowSpan="2" Grid.Column="0" Visibility="Collapsed" CornerRadius="17"
+          Background="#FCFFFFFF" BorderBrush="#DCE8E3" BorderThickness="1" Padding="14,11"
+          VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="8,18,12,18"
+          MaxHeight="210" IsHitTestVisible="False">
+   <TextBlock x:Name="NoteText" Foreground="#294B43" FontSize="13" LineHeight="21" TextWrapping="Wrap"
+              TextAlignment="Left" TextTrimming="CharacterEllipsis" MaxHeight="186"/>
+  </Border>
+  <Border x:Name="InputBar" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Margin="8,2,8,8" CornerRadius="20" Padding="4"
+          Background="#F5FFFFFF" BorderBrush="#D2E1DB" BorderThickness="1">
+   <DockPanel LastChildFill="True">
+    <Button DockPanel.Dock="Left" Content="×" Width="28" Padding="0,6" Margin="0,0,3,0"
+            Click="CollapseInput_Click" ToolTip="收起输入栏"/>
+    <Button DockPanel.Dock="Left" Content="说话" Width="52" Padding="0,6" Margin="0,0,4,0"
+            Click="PetTalk_Click" ToolTip="开启语音输入，说完自动发送"/>
+    <Button DockPanel.Dock="Right" Content="发送" Width="52" Padding="0,6" Margin="4,0,0,0"
+            Click="PetSend_Click" ToolTip="发送给桌宠"/>
+    <Grid Margin="4,0">
+     <TextBlock x:Name="InputHint" Text="对它说点什么…" VerticalAlignment="Center"
+                Foreground="#80928C" FontSize="12" IsHitTestVisible="False"/>
+     <TextBox x:Name="PetInput" AutomationProperties.Name="对桌宠说话" MaxLength="500"
+              BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center"
+              TextChanged="PetInput_TextChanged" KeyDown="PetInput_KeyDown"
+              PreviewMouseLeftButtonDown="PetInput_Click"/>
+    </Grid>
+   </DockPanel>
+  </Border>
  </Grid>
 </Window>

@@ -1,0 +1,586 @@
+{
+  "id": "scene_03_investigation_b",
+  "title": "方向 B：拜访林国平",
+  "entry": "scene_03_investigation_b.entry_branch",
+  "meta": {
+    "time": "周六上午",
+    "location": "林国平家・老旧居民楼，三楼",
+    "lighting": "日常暖白光，家具旧而整洁；厨房有蒸汽",
+    "audio": "水壶鸣笛前的低响、锅盖轻碰、电视里的午间新闻、楼下电动车声",
+    "screen": "investigation",
+    "layer": "reality"
+  },
+  "nodes": [
+    {
+      "id": "scene_03_investigation_b.entry_branch",
+      "type": "branch",
+      "cases": [
+        {
+          "when": {
+            "choice_made": "scene_03_investigation_b.return_hub:return"
+          },
+          "next": "scene_03_investigation_b.recap"
+        }
+      ],
+      "next": "scene_03_investigation_b.open"
+    },
+    {
+      "id": "scene_03_investigation_b.open",
+      "type": "narration",
+      "variant": "stage",
+      "background": "lin_home",
+      "text": "林家的门铃刚响，伞袋就轻轻动了一下。阿倾压低声音：“等会儿您替我看看，他走路还跛不跛。”",
+      "next": "scene_03_investigation_b.stage_guoping_opens"
+    },
+    {
+      "id": "scene_03_investigation_b.stage_guoping_opens",
+      "type": "narration",
+      "variant": "stage",
+      "text": "门内传来放慢的脚步声。开门的是林国平，六十岁，头发花白，右膝缠着绷带，走路时重心微微偏向左腿。他打量了一下门外陌生的访客。",
+      "next": "scene_03_investigation_b.line_guoping_who"
+    },
+    {
+      "id": "scene_03_investigation_b.line_guoping_who",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "您找谁？",
+      "next": "scene_03_investigation_b.line_steward_credential"
+    },
+    {
+      "id": "scene_03_investigation_b.line_steward_credential",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "我是前头街上修伞的。昨晚有人把这伞放我店门口了，柄里头塞着张纸条，写着这地址。您瞧瞧，是不是您的？",
+      "next": "scene_03_investigation_b.line_guoping_01"
+    },
+    {
+      "id": "scene_03_investigation_b.line_guoping_01",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "哎，这伞怎么在您手里？我正满屋找呢。前天还念叨着得送去修……瞧我这记性。",
+      "next": "scene_03_investigation_b.line_steward_01"
+    },
+    {
+      "id": "scene_03_investigation_b.line_steward_01",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "放门口就走了，没见着人。……这道口子新，摔得不轻吧？什么时候的事？",
+      "next": "scene_03_investigation_b.line_guoping_02"
+    },
+    {
+      "id": "scene_03_investigation_b.line_guoping_02",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "direction": "笑容淡了一点，侧身让门",
+      "text": "……是上个月。进来坐吧。我去找块旧布，伞面还湿着。",
+      "next": "scene_03_investigation_b.line_aqing_01"
+    },
+    {
+      "id": "scene_03_investigation_b.line_aqing_01",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇",
+      "direction": "只有主理人听得见，小声",
+      "text": "你看，他膝盖又缠上了，还说没事。",
+      "next": "scene_03_investigation_b.stage_living_room"
+    },
+    {
+      "id": "scene_03_investigation_b.stage_living_room",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林国平进里屋找旧布，又去厨房接来一盆温水。主理人留在客厅等他回来；来回这几步，家里几样摆在明处的旧物先后露了出来。她没有翻动任何抽屉。",
+      "next": "scene_03_investigation_b.item_hub"
+    },
+    {
+      "id": "scene_03_investigation_b.item_hub",
+      "type": "choice",
+      "prompt": "等林国平找布的间隙，哪些细节落进了主理人眼里？",
+      "hint": "只看已经摆在明处的东西和屋里的动静，不擅自翻找。",
+      "layout": "grid",
+      "options": [
+        {
+          "id": "inspect_schedule",
+          "text": "① 南站列车时刻表（茶几）",
+          "condition": {
+            "not": {
+              "has_clue": "clue_B1"
+            }
+          },
+          "next": "scene_03_investigation_b.item1_stage"
+        },
+        {
+          "id": "inspect_new_umbrella",
+          "text": "② 崭新的折叠伞（玄关）",
+          "condition": {
+            "not": {
+              "has_clue": "clue_B2"
+            }
+          },
+          "next": "scene_03_investigation_b.item2_stage"
+        },
+        {
+          "id": "inspect_recheck",
+          "text": "③ 茶几玻璃下的复查单",
+          "condition": {
+            "not": {
+              "has_clue": "clue_B3"
+            }
+          },
+          "next": "scene_03_investigation_b.item3_stage"
+        },
+        {
+          "id": "inspect_bandage",
+          "text": "④ 绷带与药（沙发旁）",
+          "condition": {
+            "not": {
+              "has_clue": "clue_B4"
+            }
+          },
+          "next": "scene_03_investigation_b.item4_stage"
+        },
+        {
+          "id": "inspect_soup",
+          "text": "⑤ 厨房里的汤（厨房）",
+          "condition": {
+            "not": {
+              "has_clue": "clue_B5"
+            }
+          },
+          "next": "scene_03_investigation_b.item5_stage"
+        },
+        {
+          "id": "talk_father",
+          "text": "等林国平回来坐下，再问断骨是怎么来的",
+          "note": "看过屋里那几样东西，再问上个月的事",
+          "condition": {
+            "all_of": [
+              {
+                "has_clue": "clue_B1"
+              },
+              {
+                "has_clue": "clue_B2"
+              },
+              {
+                "has_clue": "clue_B3"
+              },
+              {
+                "has_clue": "clue_B4"
+              },
+              {
+                "has_clue": "clue_B5"
+              }
+            ]
+          },
+          "next": "scene_03_investigation_b.b3_open"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_investigation_b.item1_stage",
+      "type": "narration",
+      "variant": "stage",
+      "text": "一张折痕很深的列车时刻表，南站到达页被翻得起毛。周日那一车次用铅笔圈了到达时间，旁边是老人一笔一画的字：“提前到，出站口风大。”",
+      "next": "scene_03_investigation_b.clue_b1"
+    },
+    {
+      "id": "scene_03_investigation_b.clue_b1",
+      "type": "clue",
+      "clue_id": "clue_B1",
+      "title": "时刻表",
+      "description": "林国平仍计划周日提前到南站接站，并打算久等。",
+      "effects": {
+        "add_clues": [
+          "clue_B1"
+        ]
+      },
+      "next": "scene_03_investigation_b.item_hub"
+    },
+    {
+      "id": "scene_03_investigation_b.item2_stage",
+      "type": "narration",
+      "variant": "stage",
+      "text": "玄关放着一把还带着快递包装的轻便折叠伞，防滑手柄、重量很轻。快递单上的寄件人是“林小满”。伞里夹着一张便签，字迹快而硬：",
+      "next": "scene_03_investigation_b.item2_quote"
+    },
+    {
+      "id": "scene_03_investigation_b.item2_quote",
+      "type": "narration",
+      "variant": "prop",
+      "text": "“轻，防滑。你那把破伞该扔了。—— 别又舍不得。”",
+      "next": "scene_03_investigation_b.clue_b2"
+    },
+    {
+      "id": "scene_03_investigation_b.clue_b2",
+      "type": "clue",
+      "clue_id": "clue_B2",
+      "title": "新折叠伞",
+      "description": "小满网购寄回，用她的方式关心父亲；“该扔了”三个字背后是担心，不是嫌弃。",
+      "effects": {
+        "add_clues": [
+          "clue_B2"
+        ]
+      },
+      "next": "scene_03_investigation_b.item2_line_aqing"
+    },
+    {
+      "id": "scene_03_investigation_b.item2_line_aqing",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "紧张辩解",
+      "direction": "在主理人耳边，有点吃味",
+      "text": "新伞有什么好的。风一吹就翻。她小时候，明明最喜欢我。",
+      "next": "scene_03_investigation_b.item_hub"
+    },
+    {
+      "id": "scene_03_investigation_b.item3_stage",
+      "type": "narration",
+      "variant": "stage",
+      "text": "一张市骨科医院的复查预约单：患者林国平，右膝旧伤合并上月滑倒挫伤，复查时间为周日下午 16:00（与小满到站同一天），已预约缴费；家属联系电话一栏是林小满的号码。医嘱栏印着：“减少长时间行走与站立，建议家属陪同。”",
+      "next": "scene_03_investigation_b.clue_b3"
+    },
+    {
+      "id": "scene_03_investigation_b.clue_b3",
+      "type": "clue",
+      "clue_id": "clue_B3",
+      "title": "复查单与医嘱",
+      "description": "小满此次回家的核心目的是陪父亲复查；医生明确要求少走路，与“去南站久等接站”直接冲突。",
+      "effects": {
+        "add_clues": [
+          "clue_B3"
+        ]
+      },
+      "next": "scene_03_investigation_b.item3_stage_guoping_react"
+    },
+    {
+      "id": "scene_03_investigation_b.item3_stage_guoping_react",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林国平发现主理人看到复查单，伸手想把它合上，动作牵动膝盖，嘶了一声。",
+      "next": "scene_03_investigation_b.item3_line_guoping"
+    },
+    {
+      "id": "scene_03_investigation_b.item3_line_guoping",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "小毛病，老伤了。她非说我小题大做，挂号、缴费，都是她在手机上弄的，拦都拦不住。",
+      "next": "scene_03_investigation_b.item3_line_steward"
+    },
+    {
+      "id": "scene_03_investigation_b.item3_line_steward",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "周日下午复查，您上午还要去南站接她？",
+      "next": "scene_03_investigation_b.item3_line_guoping_02"
+    },
+    {
+      "id": "scene_03_investigation_b.item3_line_guoping_02",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "direction": "避开目光，笑",
+      "text": "接她是接她，复查是复查，两码事。南站到医院顺路。",
+      "next": "scene_03_investigation_b.item_hub"
+    },
+    {
+      "id": "scene_03_investigation_b.item4_stage",
+      "type": "narration",
+      "variant": "stage",
+      "text": "茶几下层放着外用消肿药、口服药和一卷备用绷带，药盒快空了。",
+      "next": "scene_03_investigation_b.clue_b4"
+    },
+    {
+      "id": "scene_03_investigation_b.clue_b4",
+      "type": "clue",
+      "clue_id": "clue_B4",
+      "title": "伤情被低估",
+      "description": "膝盖肿胀未消，林国平没有按医嘱减少活动。",
+      "effects": {
+        "add_clues": [
+          "clue_B4"
+        ]
+      },
+      "next": "scene_03_investigation_b.item_hub"
+    },
+    {
+      "id": "scene_03_investigation_b.item5_stage",
+      "type": "narration",
+      "variant": "stage",
+      "text": "厨房砂锅里炖着汤，火开得很小，旁边码着洗好的菜，都是小满爱吃的。",
+      "next": "scene_03_investigation_b.item5_line_guoping"
+    },
+    {
+      "id": "scene_03_investigation_b.item5_line_guoping",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "direction": "有点不好意思",
+      "text": "她周日到。外面的饭她吃不惯，我给她炖上。她从小就爱喝这个。",
+      "next": "scene_03_investigation_b.clue_b5"
+    },
+    {
+      "id": "scene_03_investigation_b.clue_b5",
+      "type": "clue",
+      "clue_id": "clue_B5",
+      "title": "锅里的汤",
+      "description": "林国平的关心早已落到一锅汤、几样小满爱吃的菜，以及提前记下的出门时间里。",
+      "effects": {
+        "add_clues": [
+          "clue_B5"
+        ]
+      },
+      "next": "scene_03_investigation_b.item_hub"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_open",
+      "type": "narration",
+      "variant": "stage",
+      "text": "主理人回到沙发坐下，把旧伞放在膝边。",
+      "next": "scene_03_investigation_b.b3_line_steward_01"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_line_steward_01",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "这伞我数了，缝过七回。一道压一道。……新断的这道，是在南站摔的吧？",
+      "next": "scene_03_investigation_b.b3_stage_silence"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_stage_silence",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林国平沉默片刻，盯着自己的膝盖。",
+      "next": "scene_03_investigation_b.b3_line_guoping_01"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_line_guoping_01",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "也没什么。那天也下雨，南站外头新刷了地，滑。我到得早，想着她出来第一眼能看见我。结果脚一滑，人就坐地上了，伞也折了。",
+      "next": "scene_03_investigation_b.b3_line_steward_02"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_line_steward_02",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "小满出来的时候，您还坐在地上？",
+      "next": "scene_03_investigation_b.b3_line_guoping_02"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_line_guoping_02",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "direction": "学着女儿的语气，却学得不像，声音发闷",
+      "text": "她急了，冲我喊，说“我说了别来，你摔倒了怎么办”。……我知道她是担心。可她工作那么忙，难得回来一趟，一下车就看见她爸坐在雨里，她能不生气吗。",
+      "next": "scene_03_investigation_b.b3_line_steward_03"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_line_steward_03",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "您刚才说她是担心。可我听着，您好像还有点怕见她？",
+      "next": "scene_03_investigation_b.b3_stage_smile"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_stage_smile",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林国平把两只手在膝上搓了搓，像是想笑一下。",
+      "next": "scene_03_investigation_b.b3_audio_tv"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_audio_tv",
+      "type": "audio",
+      "cue": "sfx_tv_news_volume",
+      "text": "电视新闻声恰好放大了一瞬，又被他用遥控器调小。",
+      "next": "scene_03_investigation_b.b3_line_guoping_03"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_line_guoping_03",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "那天围了好些人看。我就想啊，摊上这么个爸，叫她在那么多人跟前……多丢人哪。",
+      "next": "scene_03_investigation_b.clue_b6"
+    },
+    {
+      "id": "scene_03_investigation_b.clue_b6",
+      "type": "clue",
+      "clue_id": "clue_B6",
+      "title": "父亲的心结",
+      "description": "林国平把女儿的后怕与怒气，误读成了嫌自己当众丢人；他真正害怕的，是从此不再被女儿需要。",
+      "effects": {
+        "add_clues": [
+          "clue_B6"
+        ]
+      },
+      "next": "scene_03_investigation_b.b3_line_aqing"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_line_aqing",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇",
+      "direction": "小声，但笃定",
+      "text": "你看，连他都这么想。……那就不怪我一个吧？",
+      "next": "scene_03_investigation_b.b3_line_steward_confront"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_line_steward_confront",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "他这么一说……你倒好像松了口气。",
+      "next": "scene_03_investigation_b.b3_line_aqing_deny"
+    },
+    {
+      "id": "scene_03_investigation_b.b3_line_aqing_deny",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇沉默",
+      "text": "我没有。我只是……想证明那天的雨不是从我这里漏下去的。",
+      "next": "scene_03_investigation_b.choice_b2"
+    },
+    {
+      "id": "scene_03_investigation_b.choice_b2",
+      "type": "choice",
+      "prompt": "林国平还在等一个不会被否定的回答",
+      "hint": "这一次，怎样接住他的害怕？",
+      "options": [
+        {
+          "id": "gentle_probe",
+          "text": "“您怕的不是站口那点脸面。您怕的是她往后……什么事都不找您了。”",
+          "note": "温和追问：愿意继续谈。rapport_B +1",
+          "effects": {
+            "rapport_B": "+1"
+          },
+          "next": "scene_03_investigation_b.b2_reaction_gentle"
+        },
+        {
+          "id": "direct_hit",
+          "text": "“她说‘别来’，是怕您这回真起不来。”",
+          "note": "直接点破：cognition +1，rapport_B 中性偏正",
+          "effects": {
+            "cognition": "+1",
+            "rapport_B": "+0"
+          },
+          "next": "scene_03_investigation_b.b2_reaction_direct"
+        },
+        {
+          "id": "hold_back",
+          "text": "把热水推到他手边，先等他开口。",
+          "note": "暂不说破：此选项下结局二更容易走向 B2 误解变体",
+          "effects": {
+            "rapport_B": "-1"
+          },
+          "next": "scene_03_investigation_b.b2_reaction_hold"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_investigation_b.b2_reaction_gentle",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林国平怔住，低头摸绷带，没接话，但把复查单往主理人这边推了推。",
+      "next": "scene_03_investigation_b.b4_open"
+    },
+    {
+      "id": "scene_03_investigation_b.b2_reaction_direct",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "这张纸啊，我都给揉皱了。她还特意嘱咐我收好。",
+      "next": "scene_03_investigation_b.b2_reaction_direct_stage"
+    },
+    {
+      "id": "scene_03_investigation_b.b2_reaction_direct_stage",
+      "type": "narration",
+      "variant": "stage",
+      "text": "他嘴上没说什么，手却把那张便签抚平了。",
+      "next": "scene_03_investigation_b.b4_open"
+    },
+    {
+      "id": "scene_03_investigation_b.b2_reaction_hold",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林国平笑了笑，不再谈这个话题。",
+      "next": "scene_03_investigation_b.b4_open"
+    },
+    {
+      "id": "scene_03_investigation_b.b4_open",
+      "type": "narration",
+      "variant": "stage",
+      "text": "主理人起身告辞。林国平坚持把伞塞回主理人手里。",
+      "next": "scene_03_investigation_b.b4_line_guoping_01"
+    },
+    {
+      "id": "scene_03_investigation_b.b4_line_guoping_01",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "伞你们拿去修，钱该多少多少。周日之前……能修好吗？我还是想去接她。",
+      "next": "scene_03_investigation_b.b4_stage_gentle"
+    },
+    {
+      "id": "scene_03_investigation_b.b4_stage_gentle",
+      "type": "narration",
+      "variant": "stage",
+      "text": "他说得很轻，像一个知道自己可能理亏、却仍抱着期待的孩子。",
+      "next": "scene_03_investigation_b.b4_line_steward"
+    },
+    {
+      "id": "scene_03_investigation_b.b4_line_steward",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "我会在周日之前给您一个答复。",
+      "next": "scene_03_investigation_b.b4_line_guoping_02"
+    },
+    {
+      "id": "scene_03_investigation_b.b4_line_guoping_02",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "direction": "没听懂“答复”的意思，点头",
+      "text": "哎，好。麻烦师傅了。",
+      "next": "scene_03_investigation_b.b4_stage_downstairs"
+    },
+    {
+      "id": "scene_03_investigation_b.b4_stage_downstairs",
+      "type": "narration",
+      "variant": "stage",
+      "text": "下楼时，阿倾闷闷不乐。",
+      "next": "scene_03_investigation_b.b4_line_aqing"
+    },
+    {
+      "id": "scene_03_investigation_b.b4_line_aqing",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "紧张辩解",
+      "text": "他都这样了，你还不赶紧把我修直？周日他要是没伞，又要淋雨，膝盖又疼……",
+      "next": "scene_03_investigation_b.return_hub"
+    },
+    {
+      "id": "scene_03_investigation_b.return_hub",
+      "type": "choice",
+      "prompt": "B 线・拜访林国平结束",
+      "options": [
+        {
+          "id": "return",
+          "text": "回到事务所",
+          "next_scene": "scene_03_investigation"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_investigation_b.recap",
+      "type": "narration",
+      "variant": "system",
+      "text": "【已完成】B 线・拜访林国平已经调查完毕。相关线索已收录进线索册。",
+      "next": "scene_03_investigation_b.recap_return"
+    },
+    {
+      "id": "scene_03_investigation_b.recap_return",
+      "type": "choice",
+      "prompt": "B 线・已完成",
+      "options": [
+        {
+          "id": "return",
+          "text": "回到事务所",
+          "next_scene": "scene_03_investigation"
+        }
+      ]
+    }
+  ]
+}

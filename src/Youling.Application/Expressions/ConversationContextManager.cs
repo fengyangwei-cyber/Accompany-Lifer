@@ -186,6 +186,8 @@ public sealed class ConversationContextManager
         text.Contains("api key", StringComparison.OrdinalIgnoreCase) ||
         TextFeatures.HasLongNumber(text);
 
+    public static bool ContainsSensitiveContent(string text) => IsSensitive(text);
+
     private void EnsureLoaded()
     {
         if (_loaded) return;

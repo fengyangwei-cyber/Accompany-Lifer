@@ -24,6 +24,169 @@ public class DictationTests
     }
 
     [Fact]
+    public void QuietVoicedFramesStartAndNaturalPauseFinishesDictation()
+    {
+        var policy = new DictationCapturePolicy();
+        var quiet = SineAmplitude(0.0002f);
+        var softVoice = SineAmplitude(0.005f);
+        for (var i = 0; i < 20; i++) policy.Observe(quiet);
+        Assert.False(policy.SpeechStarted);
+
+        policy.Observe(softVoice);
+        Assert.False(policy.SpeechStarted);
+        for (var i = 0; i < 5; i++) policy.Observe(softVoice);
+        Assert.True(policy.SpeechStarted);
+        for (var i = 0; i < 80; i++) policy.Observe(quiet);
+        Assert.False(policy.SpeechEnded);
+        for (var i = 0; i < 5; i++) policy.Observe(quiet);
+
+        Assert.True(policy.SpeechEnded);
+        Assert.True(policy.HasUsableSpeech);
+        Assert.False(policy.InitialSilenceExpired);
+    }
+
+    [Fact]
+    public void ShortClickAndContinuousSilenceDoNotBecomeSpeech()
+    {
+        var policy = new DictationCapturePolicy();
+        policy.Observe(SineAmplitude(0.2f));
+        for (var i = 0; i < 348; i++) policy.Observe(new float[480]);
+
+        Assert.False(policy.SpeechStarted);
+        Assert.False(policy.HasUsableSpeech);
+        Assert.False(policy.InitialSilenceExpired);
+        policy.Observe(new float[480]);
+        Assert.True(policy.InitialSilenceExpired);
+    }
+
+    [Fact]
+    public async Task SilentDictationReturnsWithoutCallingCloud()
+    {
+        var mic = new FakeCaptureAdapter(CapabilityKind.Microphone);
+        await using var leases = new CapabilityLeaseCoordinator([mic], new SystemSenseClock());
+        await leases.InitializeAsync();
+        using var audio = new Audio();
+        var name = CapabilityPipeNames.CreateCurrentUserCapabilityPipe(Guid.NewGuid().ToString("N"));
+        var gate = new LocalVoiceGate();
+        var cloudCalls = 0;
+        var server = new DictationServer(leases, audio, gate, name,
+            recognizeAsync: (_, _) =>
+            {
+                cloudCalls++;
+                return Task.FromResult("不应调用");
+            });
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+        var running = server.RunAsync(stop.Token);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var transcript = DictationClient.ListenAsync(name, finish.Task, () =>
+        {
+            for (var i = 0; i < 360; i++) audio.ProcessMicrophone(new float[480]);
+        }, stop.Token);
+
+        Assert.Equal("", await transcript);
+        Assert.Equal(0, cloudCalls);
+        Assert.False(mic.IsCapturing);
+        stop.Cancel();
+        await running;
+        Assert.Equal(0, leases.ActiveLeaseCount);
+    }
+
+    [Fact]
+    public async Task SoftSpeechIsUploadedWithoutWaitingForTheWakeGate()
+    {
+        var mic = new FakeCaptureAdapter(CapabilityKind.Microphone);
+        await using var leases = new CapabilityLeaseCoordinator([mic], new SystemSenseClock());
+        await leases.InitializeAsync();
+        using var audio = new Audio();
+        var name = CapabilityPipeNames.CreateCurrentUserCapabilityPipe(Guid.NewGuid().ToString("N"));
+        var gate = new LocalVoiceGate();
+        var cloudCalls = 0;
+        var server = new DictationServer(leases, audio, gate, name,
+            recognizeAsync: (_, _) =>
+            {
+                cloudCalls++;
+                return Task.FromResult("轻声也听清了");
+            });
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+        var running = server.RunAsync(stop.Token);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var transcript = DictationClient.ListenAsync(name, finish.Task, () =>
+        {
+            var voice = SineAmplitude(0.005f);
+            for (var i = 0; i < 20; i++) audio.ProcessMicrophone(voice);
+            for (var i = 0; i < 90; i++) audio.ProcessMicrophone(new float[480]);
+        }, stop.Token);
+
+        Assert.Equal("轻声也听清了", await transcript);
+        Assert.Equal(1, cloudCalls);
+        Assert.False(mic.IsCapturing);
+        stop.Cancel();
+        await running;
+        Assert.Equal(0, leases.ActiveLeaseCount);
+    }
+
+    [Fact]
+    public async Task SpeechShowsPartialCaptionsBeforeTheFinalTranscript()
+    {
+        var mic = new FakeCaptureAdapter(CapabilityKind.Microphone);
+        await using var leases = new CapabilityLeaseCoordinator([mic], new SystemSenseClock());
+        await leases.InitializeAsync();
+        using var audio = new Audio();
+        var name = CapabilityPipeNames.CreateCurrentUserCapabilityPipe(Guid.NewGuid().ToString("N"));
+        var gate = new LocalVoiceGate();
+        var partialCalls = 0;
+        var fullCalls = 0;
+        var server = new DictationServer(leases, audio, gate, name,
+            recognizeAsync: (_, _) =>
+            {
+                fullCalls++;
+                return Task.FromResult("你好鲸鲸，今天过得怎么样？");
+            },
+            recognizePartialAsync: (_, cancellation) =>
+            {
+                cancellation.ThrowIfCancellationRequested();
+                return Task.FromResult(Interlocked.Increment(ref partialCalls) == 1
+                    ? "你好" : "你好鲸鲸");
+            },
+            partialInitialDelay: TimeSpan.FromMilliseconds(15),
+            partialInterval: TimeSpan.FromMilliseconds(20));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        var running = server.RunAsync(stop.Token);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var partials = new List<string>();
+        var transcript = DictationClient.ListenAsync(name, finish.Task, () =>
+        {
+            _ = Task.Run(async () =>
+            {
+                var voice = SineAmplitude(.2f);
+                for (var i = 0; i < 70; i++)
+                {
+                    audio.ProcessMicrophone(voice);
+                    await Task.Delay(5);
+                }
+                finish.SetResult();
+            });
+        }, stop.Token, progress: text =>
+        {
+            lock (partials) partials.Add(text);
+        });
+
+        Assert.Equal("你好鲸鲸，今天过得怎么样？", await transcript);
+        lock (partials)
+        {
+            Assert.True(partials.Count >= 2, "说话过程中没有持续刷新临时转写结果");
+            Assert.Contains("你好", partials);
+            Assert.Contains("你好鲸鲸", partials);
+            Assert.Equal(partials.Count, partials.Distinct().Count());
+        }
+        Assert.Equal(1, fullCalls);
+        Assert.True(partialCalls >= 2);
+        Assert.False(mic.IsCapturing);
+        stop.Cancel();
+        await running;
+    }
+
+    [Fact]
     public async Task VoiceActivityWaitsForNaturalPauseBeforeFinishing()
     {
         var mic = new FakeCaptureAdapter(CapabilityKind.Microphone);
@@ -33,7 +196,7 @@ public class DictationTests
         var name = CapabilityPipeNames.CreateCurrentUserCapabilityPipe(Guid.NewGuid().ToString("N"));
         var gate = new LocalVoiceGate();
         await using var runtime = new VoiceGateRuntime(audio, gate);
-        var server = new DictationServer(leases, audio, gate, name, _ => "完成", runtime);
+        var server = new DictationServer(leases, audio, gate, name, _ => "完成");
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(6));
         var running = server.RunAsync(stop.Token);
         var voice = runtime.RunAsync(stop.Token);
@@ -107,7 +270,7 @@ public class DictationTests
         using var audio = new Audio();
         var name = CapabilityPipeNames.CreateCurrentUserCapabilityPipe(Guid.NewGuid().ToString("N"));
         var gate = new LocalVoiceGate();
-        var server = new DictationServer(leases, audio, gate, name, runtime: null,
+        var server = new DictationServer(leases, audio, gate, name,
             recognizeAsync: (_, _) =>
             {
                 Assert.False(mic.IsCapturing);
@@ -129,4 +292,9 @@ public class DictationTests
         Assert.Equal(0, leases.ActiveLeaseCount);
         Assert.False(mic.IsCapturing);
     }
+
+    private static float[] SineAmplitude(float amplitude) =>
+        Enumerable.Range(0, 480)
+            .Select(sample => (float)(Math.Sin(2d * Math.PI * 220d * sample / 48_000d) * amplitude))
+            .ToArray();
 }

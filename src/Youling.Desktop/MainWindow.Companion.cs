@@ -20,6 +20,9 @@ public partial class MainWindow
 {
     private readonly CompanionSchedule _schedule = new(new SystemClock());
     private readonly DialogueClient? _dialogue = DialogueClient.FromEnvironment(new DpapiConversationContextStore());
+    private readonly CompanionIntentPlanner _intentPlanner = new();
+    private string _plannerLastUser = "";
+    private string _plannerLastMode = "unknown";
     private CompanionPreferences _preferences = CompanionPreferences.Load();
     private readonly DispatcherTimer _frames = new(DispatcherPriority.Background)
         { Interval = TimeSpan.FromMilliseconds(80) };
@@ -41,13 +44,13 @@ public partial class MainWindow
         PetName.Text = _preferences.Name;
         _frames.Tick += (_, _) =>
         {
+            _ = ResolveRecentExternalWindow();
+            AdvancePhrase();
             if (IsVisible && WindowState != WindowState.Minimized && (!Frozen || _prompt != null))
                 _portrait.Render((Environment.TickCount64 - _poseStart) / 1000f);
         };
         _frames.Start();
         UpdateHint();
-        if (_preferences.ReadAloud)
-            VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
     }
 
     private void UpdateHint()
@@ -70,10 +73,22 @@ public partial class MainWindow
         ReadButton.Content = _prompt == null ? "朗读" : "停止朗读";
         Thinking.Visibility = CloudReady ? Visibility.Visible : Visibility.Collapsed;
         LookButton.IsEnabled = CloudReady && !_paused && VoiceAvailable && !active;
-        SceneButton.IsEnabled = VoiceAvailable && !_paused && !_quiet;
+        SceneButton.IsEnabled = _watch != null || _preview != null || (VoiceAvailable && !Frozen && !active);
         LiveButton.IsEnabled = WakeButton.IsEnabled = MicButton.IsEnabled && !_quiet && !_safety;
-        ChatStatus.Text = _dictating ? "DeepSeek 云端听写" : active ? "正在思考…" :
-            _safety ? "本地支持" : CloudReady ? "DeepSeek 云端" : "云端未连接";
+        ChatStatus.Text = _dictating ? "正在听…" : active ? "正在思考…" :
+            _safety ? "本地支持" : CloudReady ? "在线" : "云端未连接";
+        if (CloudReady && !_dictating && !active && !_safety)
+        {
+            try
+            {
+                var usage = new Youling.Gateway.Protocol.CloudUsageLedger(
+                    Youling.Gateway.Protocol.CloudPreferences.UsageFile).Read(DateTime.Now);
+                var remaining = Math.Min(_cloud.DailyLimit - usage.Today, _cloud.MonthlyLimit - usage.Month);
+                if (remaining <= 20)
+                    ChatStatus.Text = remaining <= 0 ? "调用已达上限" : $"剩余 {remaining} 次";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        }
         FocusButton.IsEnabled = !_paused;
         UpdateFocus();
     }
@@ -96,7 +111,7 @@ public partial class MainWindow
     {
         History.Children.Add(new Border
         {
-            Background = new Brush(user ? WpfColor.FromRgb(216, 238, 226) : WpfColor.FromRgb(243, 246, 241)),
+            Background = new Brush(user ? WpfColor.FromRgb(226, 234, 255) : WpfColor.FromRgb(244, 246, 252)),
             CornerRadius = user ? new CornerRadius(14, 14, 3, 14) : new CornerRadius(14, 14, 14, 3),
             HorizontalAlignment = user ? System.Windows.HorizontalAlignment.Right : System.Windows.HorizontalAlignment.Left,
             Padding = new Thickness(13, 8, 13, 8), Margin = new Thickness(0, 0, 0, 8), MaxWidth = 345,
@@ -105,12 +120,13 @@ public partial class MainWindow
         while (History.Children.Count > 11) History.Children.RemoveAt(0);
     }
 
-    private void ShowReply(string title, string text, bool completed = true)
+    private void ShowReply(string title, string text, bool completed = true, bool streaming = false)
     {
         ReplyTitle.Text = title;
         ReplyBody.Text = text;
         _hasReply = completed;
-        ReplyCard.Background = new Brush(_safety ? WpfColor.FromRgb(255, 240, 217) : WpfColor.FromRgb(243, 246, 241));
+        PresentReply(text, completed, streaming);
+        ReplyCard.Background = new Brush(_safety ? WpfColor.FromRgb(255, 240, 217) : WpfColor.FromRgb(244, 246, 252));
         Conversation.UpdateLayout();
         if (_safety) Conversation.ScrollToVerticalOffset(History.ActualHeight);
         else Conversation.ScrollToEnd();
@@ -121,7 +137,10 @@ public partial class MainWindow
         if (e.Key == System.Windows.Input.Key.Escape)
         {
             StopLive();
-            StopScene();
+            StopMonitorTask();
+            StopCommonStory();
+            StopScene(revokeAutonomous: true);
+            _musicStop?.Cancel();
             Interrupt();
             e.Handled = true;
         }
@@ -129,6 +148,7 @@ public partial class MainWindow
 
     private void Interrupt()
     {
+        ResetPhrases();
         var operation = _operation;
         if (_dictating && !_closed) _ = RefreshAfterStopAsync();
         _operation = null;
@@ -159,7 +179,13 @@ public partial class MainWindow
         StopScene();
         Interrupt();
         _turnId++;
+        _musicStop?.Cancel();
         _dialogue?.Clear();
+        ClearRecentLook();
+        _activityMemory.Clear();
+        _dictatedDraft = false;
+        _lastTaskKind = null;
+        _lastTaskAnswer = "";
         History.Children.Clear();
         Message.Clear();
         _safety = false;
@@ -175,12 +201,24 @@ public partial class MainWindow
         await RespondAsync(message);
     }
 
+    private async void RespondFromVoice(string message)
+    {
+        StopLive();
+        _preview?.Cancel();
+        await RespondAsync(message, live: true);
+    }
+
     private async Task RespondAsync(string message, bool live = false)
     {
         if (_dictating) return;
+        var previousUser = _plannerLastUser;
+        var previousAssistant = ReplyBody.Text;
+        _plannerLastUser = message;
         var local = LocalReply.Respond(message);
         var safety = local.Motion == PetMotionCue.SeriousSit;
-        var action = SpokenControl.Parse(message);
+        var action = SpokenControl.Parse(message, _preferences.Name);
+        var pendingLook = _pendingLook;
+        _pendingLook = null;
         if (_safety && !safety && message.StartsWith("摸摸", StringComparison.Ordinal)) return;
         Interrupt();
         var current = ++_turnId;
@@ -197,10 +235,37 @@ public partial class MainWindow
             ShowReply(local.Title, local.Body);
             return;
         }
+        if (action is SpokenAction.LookNow or SpokenAction.ConfirmLook)
+        {
+            _plannerLastMode = "action";
+            await LookNowAsync(message, current, live, action == SpokenAction.ConfirmLook, pendingLook);
+            return;
+        }
+        if (!_paused && EverydayContext.Answer(message, _preferences.Name, DateTimeOffset.Now) is { } fact)
+        {
+            _plannerLastMode = "chat";
+            Pose(PetExpression.Happy, PetMotionCue.Breathe);
+            ShowReply(_preferences.Name, fact);
+            SpeakCompanionReply(fact, live);
+            return;
+        }
+        if (_music.Parse(message) is { } request)
+        {
+            _plannerLastMode = "action";
+            StopLive();
+            var result = await PlayMusicAsync(request);
+            if (!_closed && current == _turnId)
+            {
+                ShowReply(_preferences.Name, result);
+                SpeakCompanionReply(result, live);
+            }
+            return;
+        }
         if (action != SpokenAction.None)
         {
+            _plannerLastMode = "action";
             StopLive();
-            await ApplyCommandAsync(action, current);
+            await ApplyCommandAsync(action, current, live);
             return;
         }
         if (_paused)
@@ -209,12 +274,36 @@ public partial class MainWindow
             return;
         }
 
+        if (TryStopMonitorIntent(message, live)) return;
+        if (await TryHandleCommonStoryAsync(message, current, live)) return;
+        if (await TryRespondGomokuAsync(message, current, live)) return;
+        if (TryRespondTheaterIntent(message, live)) return;
+        if (await TryRespondGame(message, current, live))
+        {
+            _plannerLastMode = "action";
+            return;
+        }
+        if (await TryApplyPlannerAsync(message, previousUser, previousAssistant, current, live))
+            return;
+        if (ConversationTaskIntent.TryRecognize(message, out var taskKind, _lastTaskKind))
+        {
+            _plannerLastMode = "action";
+            StopLive();
+            await RunConversationTaskAsync(message, taskKind, current, live);
+            return;
+        }
+        _plannerLastMode = "chat";
         var isPat = message is "摸摸" or "摸摸耳朵";
         SpeechStreamSession? voiceStream = null;
-        var voiceStreamStarted = false;
         var interactionCompleted = isPat;
         if (_dialogue != null && CloudReady && !isPat)
         {
+            if (!CheckBudget())
+            {
+                StopLive();
+                ShowReply("云端调用受限", Feedback.Text, false);
+                return;
+            }
             using var operation = new CancellationTokenSource(TimeSpan.FromSeconds(80));
             using var liveStop = live && _live != null ? _live.Token.Register(operation.Cancel) : default;
             _operation = operation;
@@ -222,44 +311,72 @@ public partial class MainWindow
             Pose(PetExpression.Curious, PetMotionCue.Observe);
             _streamLength = 0;
             ShowReply(_preferences.Name, "让我想想…", false);
+            var recentLook = live ? TakeRecentLookForVoice() : null;
             try
             {
                 var notes = await ContextAsync(message, operation.Token);
+                var modeNote = _plannerLastMode == "chat"
+                    ? _watch != null
+                        ? "当前互动模式：用户正在和你一起看窗口，也在一句句聊天。通常是在评论剧情、分享感受或吐槽。先用自然的一句接住具体内容并给出你的看法，不要主动启动任务、不要要求用户重新下达明确指令，也不要声称操作了画面或电脑。只有用户明确要求代做时才切换为行动。"
+                        : "当前互动模式：用户是在和你自然聊天或倾诉，希望先得到接话、看法和陪伴。直接回应具体内容，不要主动转成任务清单或要求用户下达明确指令。"
+                    : "";
+                modeNote += EverydayContext.Clock(DateTimeOffset.Now) +
+                    "。相对日期、时间差、日常计算和简单换算可以直接推算。聊天时留一点说话的停顿，留意对方分享的具体细节，愿意多聊时可以展开，不要为了简短省掉关心或解释。";
+                modeNote += "本轮仅聊天，没有执行任何操作。不得声称已生成文件、保存、发送或开始监控，也不得虚构路径。";
+                if (recentLook != null)
+                    modeNote += "用户刚让你看过这张窗口图，现在正接着追问同一画面。请结合图片直接回答这个问题，不要从头复述整个窗口，也不要说又截了一张新图。";
                 var shouldSpeak = (live || _preferences.ReadAloud) && !Frozen && CloudSpeechReady;
                 var thinking = !live && CloudReady && Thinking.IsChecked == true;
-                if (shouldSpeak)
-                    voiceStream = BeginSpeechStream(VoiceLeadCache.SelectKind(message, thinking));
+                // Wait for actual text before opening a billable speech connection.
                 var answer = await _dialogue.AskAsync(message, operation.Token, _preferences.Name,
-                    thinking, notes: notes, progress: partial =>
+                    thinking, jpeg: recentLook, notes: notes, rememberTurn: recentLook != null, progress: partial =>
                     {
+                        if (_closed || operation != _operation) return;
+                        if (shouldSpeak && voiceStream == null && !string.IsNullOrWhiteSpace(partial))
+                        {
+                            voiceStream = BeginSpeechStream();
+                            shouldSpeak = false;
+                        }
                         if (voiceStream != null) FeedSpeechStream(voiceStream, partial);
                         if (!_closed && operation == _operation && partial.Length - _streamLength >= 8)
                         {
                             _streamLength = partial.Length;
-                            ShowReply(_preferences.Name + " · 正在回复", partial, false);
+                            ShowReply(_preferences.Name + " · 正在回复", partial, false, streaming: true);
                         }
-                    });
+                    }, modeHint: modeNote);
                 if (operation != _operation || _closed)
                 {
                     voiceStream?.Cancel();
                     return;
                 }
                 local = local with { Title = _preferences.Name, Body = answer };
+                if (shouldSpeak) voiceStream = BeginSpeechStream();
                 if (voiceStream != null)
                 {
                     CompleteSpeechStream(voiceStream, answer);
-                    voiceStreamStarted = true;
                 }
                 interactionCompleted = true;
-                await RememberInteractionAsync(message, operation.Token);
+                await RememberInteractionAsync(message, operation.Token, answer,
+                    "和鲸鲸聊天", "chat");
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or InvalidDataException
                 or JsonException or HttpRequestException or ArgumentException)
             {
                 voiceStream?.Cancel();
                 if (operation != _operation || _closed) return;
-                Feedback.Text = "请检查密钥、网络或调用上限。";
-                local = new("没有连接到 DeepSeek", "这次没有收到完整回答，请稍后重试。", PetExpression.Caring, PetMotionCue.Breathe);
+                StopReading();
+                if (live) StopLive();
+                var problem = LimitMessage() ?? (ex switch
+                {
+                    OperationCanceledException => "对话等待超时，请稍后再试。",
+                    ArgumentException => "消息格式不符合要求，请缩短或修改后重试。",
+                    HttpRequestException { StatusCode: null } => "无法连接本机对话网关，请重启有灵。",
+                    HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } => "请求太频繁，请稍等再试。",
+                    _ => "未收到完整回复，请检查云端设置或稍后重试。"
+                });
+                Feedback.Text = problem;
+                var body = _streamLength > 0 ? ReplyBody.Text + "\n\n" + problem : problem;
+                local = new("对话未完成", body, PetExpression.Caring, PetMotionCue.Breathe);
             }
             finally
             {
@@ -271,15 +388,21 @@ public partial class MainWindow
             }
         }
         if (!CloudReady && !isPat)
-            local = new("云端未启用", "打开 DeepSeek 设置即可连接对话。基础动作和本机控制仍可使用。", PetExpression.Caring, PetMotionCue.Breathe);
+            local = new("云端未启用", "打开 云端设置即可连接对话。基础动作和本机控制仍可使用。", PetExpression.Caring, PetMotionCue.Breathe);
         if (_closed || current != _turnId) return;
         if (interactionCompleted) CharacterBondStore.Record(_spirit?.ArchetypeId);
-        ShowReply(local.Title, local.Body);
-        Pose(local.Face, local.Motion);
-        if ((live || _preferences.ReadAloud) && !Frozen && !isPat && !voiceStreamStarted) ReadAnswer();
+        if (isPat)
+            _ = RememberInteractionAsync("我摸了摸鲸鲸", CancellationToken.None, local.Body,
+                "和鲸鲸贴贴", "pat");
+        ShowReply(local.Title, local.Body, streaming: interactionCompleted && !isPat);
+        if (isPat)
+            PlayCompanionAction(CompanionActionPresets.Get(CompanionActionId.LanternGreeting), local.Body);
+        else
+            Pose(local.Face, local.Motion);
+
     }
 
-    private async Task ApplyCommandAsync(SpokenAction action, int current)
+    private async Task ApplyCommandAsync(SpokenAction action, int current, bool live = false)
     {
         var response = "陪伴设置已更新。";
         switch (action)
@@ -311,7 +434,8 @@ public partial class MainWindow
                 response = _paused ? "先结束暂停，再开始专注。" : "开始 25 分钟专注陪伴。";
                 break;
             case SpokenAction.StopScreen:
-                StopScene();
+                StopMonitorTask();
+                StopScene(revokeAutonomous: true);
                 response = await SenseStatusClient.StopAsync(Contracts.Capabilities.CapabilityKind.ScreenUnderstanding)
                     ? "已确认屏幕采集关闭。" : "无法确认屏幕状态，请检查感知服务。";
                 await RefreshPrivacyAsync();
@@ -333,7 +457,11 @@ public partial class MainWindow
                 }
                 break;
         }
-        if (!_closed && current == _turnId && !_safety && _operation == null) ShowReply("陪伴设置", response);
+        if (!_closed && current == _turnId && !_safety && _operation == null)
+        {
+            ShowReply("陪伴设置", response);
+            SpeakCompanionReply(response, live);
+        }
     }
 
     private void Focus_Click(object sender, RoutedEventArgs e)
@@ -348,6 +476,7 @@ public partial class MainWindow
 
     private void BeginFocus()
     {
+        StopScene();
         StopLive();
         Interrupt();
         _schedule.Focus(TimeSpan.FromMinutes(25));
@@ -356,6 +485,7 @@ public partial class MainWindow
 
     private void Later_Click(object sender, RoutedEventArgs e)
     {
+        StopScene();
         _schedule.Decline();
         UpdateControlStatus();
     }
@@ -367,27 +497,43 @@ public partial class MainWindow
         try
         {
             UpdateFocus();
+            CheckMusic();
+            StepIdleTheater();
             if (_dismissAt > 0 && Environment.TickCount64 >= _dismissAt)
             {
                 _dismissAt = 0;
+                if (_prompt == null && _operation == null && _dictating == false)
+                    _petProbe?.ShowNote(null);
                 UpdateControlStatus();
             }
             UpdateLiveStatus();
+            if (_autonomous is { } foregroundTracked)
+                foregroundTracked.ObserveForeground(
+                    Youling.Infrastructure.Windows.UiAutomation.WindowsForegroundWindowAccessor.GetForegroundWindowHandle(),
+                    Environment.TickCount64);
             PollScene();
-            var busy = _safety || _live != null || _sceneBusy || _preview != null || _operation != null || _prompt != null || !IsEnabled ||
+            var busy = _shared != null || _dismissAt > 0 || _safety || _live != null || _sceneBusy || _preview != null || _operation != null || _prompt != null || !IsEnabled ||
                 Message.Text.Length > 0 || Environment.TickCount64 - _lastAction < 10000;
             var focused = _schedule.FocusRemaining != null;
             var moment = await _schedule.TickAsync(_controls.State, busy, _preferences.Interval, _scene);
             if (_closed) return;
             if (focused && _schedule.FocusRemaining == null) UpdateControlStatus();
             if (moment == null || Frozen || busy) return;
-            Pose(moment.Face, moment.Motion);
             _dismissAt = Environment.TickCount64 + 14000;
-            if (moment.Message != null)
+            var action = CompanionActionPresets.Find(moment.Action);
+            if (action != null)
             {
-                ControlStatusText.Text = moment.Message;
-                Later.Visibility = Visibility.Visible;
-                _petProbe?.ShowNote(moment.Message);
+                ShowSceneNote(moment.Message ?? action.Tagline, action, speak: true);
+            }
+            else
+            {
+                Pose(moment.Face, moment.Motion);
+                if (moment.Message != null)
+                {
+                    ControlStatusText.Text = moment.Message;
+                    Later.Visibility = Visibility.Visible;
+                    _petProbe?.ShowNote(moment.Message);
+                }
             }
         }
         finally { _ticking = false; }
@@ -397,6 +543,7 @@ public partial class MainWindow
     {
         Interrupt();
         StopLive();
+        StopMonitorTask();
         StopScene();
         var editor = new PreferencesWindow(_preferences, ListVoices()) { Owner = this };
         if (editor.ShowDialog() != true) return;
@@ -417,8 +564,6 @@ public partial class MainWindow
             _preferences.AllowDictation && VoiceAvailable ? () => StartDictation(true) : null);
         UpdateActions();
         UpdateHint();
-        if (_preferences.ReadAloud)
-            VoiceLeadCache.WarmInBackground(NeuralVoiceCatalog.Resolve(_preferences.Voice));
     }
 
     private void ShutdownCompanion()
@@ -426,6 +571,7 @@ public partial class MainWindow
         Interrupt();
         StopLive();
         StopScene();
+        _musicStop?.Cancel();
         _frames.Stop();
         _dialogue?.Dispose();
         StopReading();

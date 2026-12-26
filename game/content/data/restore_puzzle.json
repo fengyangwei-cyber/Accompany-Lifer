@@ -1,0 +1,313 @@
+{
+  "id": "south_station",
+  "title": "南站还原板",
+  "time": "周六深夜 或 周日上午",
+  "location": "事务所・工作台与地面投影 / 舞台中央的“南站平面图”",
+  "lighting": "全场压暗，仅工作台与一块南站区域被冷蓝光勾勒；还原成功时灯光由冷蓝转为微暖",
+  "aqing_rules": [
+    {
+      "step": 1,
+      "title": "林国平撑伞站在南站 3 号出口外",
+      "description": "他提前到了，撑着旧伞等在出口外。"
+    },
+    {
+      "step": 2,
+      "title": "林小满出站，两人争执",
+      "description": "她拖着行李箱出来，两个人吵了起来。"
+    },
+    {
+      "step": 3,
+      "title": "林国平摔倒、伞骨折断",
+      "description": "他滑倒在地上，旧伞脱手，主伞骨折断。"
+    },
+    {
+      "step": 4,
+      "title": "林小满站在原地责备",
+      "description": "她站在雨里冲他喊：“我说了别来！”"
+    },
+    {
+      "step": 5,
+      "title": "林小满拉起行李箱，转身离开，行李箱声远去",
+      "description": "行李箱滚轮声越来越远。她走了。"
+    }
+  ],
+  "aqing_sequence": [
+    "sound_rain",
+    "sound_broadcast",
+    "sound_fall",
+    "sound_bone_break",
+    "sound_luggage_away"
+  ],
+  "standees": [
+    {
+      "id": "standee_lin_guoping",
+      "name": "林国平",
+      "note": "六十岁，右膝旧伤，撑旧伞等在南站 3 号出口外。"
+    },
+    {
+      "id": "standee_lin_xiaoman",
+      "name": "林小满",
+      "note": "二十八岁，拖着行李箱出站。"
+    },
+    {
+      "id": "standee_station_staff",
+      "name": "站务员",
+      "note": "在南站岗亭值班，目睹了摔倒与折返。"
+    },
+    {
+      "id": "standee_passenger",
+      "name": "旅客",
+      "note": "往来经过的旅客，并非折返的那个人。"
+    }
+  ],
+  "items": [
+    {
+      "id": "item_old_umbrella",
+      "name": "旧伞（断骨状态）",
+      "note": "主伞骨折断，伞面滑出，断口沾着灰色颗粒。"
+    },
+    {
+      "id": "item_suitcase",
+      "name": "行李箱",
+      "note": "小满推在父亲身边挡雨，随后自己快步跑开。"
+    },
+    {
+      "id": "item_towel",
+      "name": "毛巾",
+      "note": "便利店购买，用来按住父亲膝盖的伤处。"
+    },
+    {
+      "id": "item_wrapper",
+      "name": "毛巾包装纸",
+      "note": "夹在旧伞骨缝里的便利店包装纸。"
+    },
+    {
+      "id": "item_hot_water",
+      "name": "热水",
+      "note": "和毛巾一起从便利店买回。"
+    },
+    {
+      "id": "item_floor_grit",
+      "name": "地坪碎屑",
+      "note": "南站 3 号出口外新翻新的灰色防滑地坪颗粒。"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_exit3",
+      "name": "3 号出口",
+      "note": "出站口外，新翻新的防滑地坪被雨水打湿。"
+    },
+    {
+      "id": "loc_shelter",
+      "name": "避雨处",
+      "note": "出口旁的避雨处，小满把父亲半拖半扶到这里。"
+    },
+    {
+      "id": "loc_konbini",
+      "name": "便利店",
+      "note": "小满跑进便利店买毛巾与热水。"
+    },
+    {
+      "id": "loc_guard_post",
+      "name": "岗亭",
+      "note": "站务员的岗亭，小满跑去喊人求助。"
+    },
+    {
+      "id": "loc_platform_passage",
+      "name": "站台通道",
+      "note": "小满拖着行李箱走出站台的通道。"
+    }
+  ],
+  "sound_cards": [
+    {
+      "id": "sound_rain",
+      "name": "雨声",
+      "description": "中雨铺满南站 3 号出口外。",
+      "play_after": null,
+      "trigger_conditions": null
+    },
+    {
+      "id": "sound_broadcast",
+      "name": "南站广播",
+      "description": "“各位旅客请注意，3 号出口外地坪湿滑，请您注意脚下……”",
+      "play_after": "sound_rain",
+      "trigger_conditions": null
+    },
+    {
+      "id": "sound_fall",
+      "name": "倒地声",
+      "description": "林国平伤膝一软，整个人滑倒在地的闷响。",
+      "play_after": "sound_broadcast",
+      "trigger_conditions": null
+    },
+    {
+      "id": "sound_bone_break",
+      "name": "骨折声",
+      "description": "旧伞脱手，主伞骨折断的脆响。",
+      "play_after": "sound_fall",
+      "trigger_conditions": null
+    },
+    {
+      "id": "sound_luggage_away",
+      "name": "行李箱远去",
+      "description": "行李箱滚轮声随小满快步远去——这正是阿倾记住的“远去”。",
+      "play_after": "sound_bone_break",
+      "trigger_conditions": null
+    },
+    {
+      "id": "sound_return_steps",
+      "name": "折返脚步",
+      "description": "行李箱声远去约六秒后，另一组急促的脚步声由远及近，重新跑回摔倒位置。",
+      "play_after": "sound_luggage_away",
+      "trigger_conditions": { "has_clue": "clue_C2" }
+    },
+    {
+      "id": "sound_konbini_bell",
+      "name": "便利店门铃",
+      "description": "便利店自动门“欢迎光临”的电子音，以及塑料袋窸窣声。",
+      "play_after": "sound_return_steps",
+      "trigger_conditions": { "has_clue": "clue_C3" }
+    },
+    {
+      "id": "sound_whistle",
+      "name": "站务员哨声",
+      "description": "站务员跟着小满一起赶回，哨声与询问是否叫急救的声音。",
+      "play_after": "sound_konbini_bell",
+      "trigger_conditions": {
+        "any_of": [{ "has_clue": "clue_C2" }, { "has_clue": "clue_C3" }]
+      }
+    }
+  ],
+  "correct_sequence": [
+    "sound_rain",
+    "sound_broadcast",
+    "sound_fall",
+    "sound_bone_break",
+    "sound_luggage_away",
+    "sound_return_steps",
+    "sound_konbini_bell",
+    "sound_whistle"
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "id": "step_01_wait",
+      "title": "林国平提前等待",
+      "description": "林国平撑着旧伞，提前很久等在 3 号出口外；新刷的防滑地坪在雨水下泛着异样的光。",
+      "standee_ids": ["standee_lin_guoping"],
+      "item_ids": ["item_old_umbrella"],
+      "sound_ids": ["sound_rain", "sound_broadcast"],
+      "location_id": "loc_exit3"
+    },
+    {
+      "step": 2,
+      "id": "step_02_fall",
+      "title": "滑倒、伞骨折断",
+      "description": "伤膝一软，林国平整个人滑倒在地；旧伞脱手，主伞骨折断，灰色颗粒蹭在断口上。",
+      "standee_ids": ["standee_lin_guoping"],
+      "item_ids": ["item_old_umbrella", "item_floor_grit"],
+      "sound_ids": ["sound_fall", "sound_bone_break"],
+      "location_id": "loc_exit3"
+    },
+    {
+      "step": 3,
+      "id": "step_03_rush",
+      "title": "小满冲上前",
+      "description": "林小满拖着行李箱出站，看见这一幕，脸色煞白，箱子都没扶稳就冲了过来。",
+      "standee_ids": ["standee_lin_xiaoman", "standee_lin_guoping"],
+      "item_ids": ["item_suitcase"],
+      "sound_ids": [],
+      "location_id": "loc_exit3"
+    },
+    {
+      "step": 4,
+      "id": "step_04_argument",
+      "title": "争吵片段",
+      "description": "“我说了别来！你摔倒了怎么办？！”“你难得回来，我不能让你一个人淋雨。”",
+      "standee_ids": ["standee_lin_xiaoman", "standee_lin_guoping"],
+      "item_ids": ["item_old_umbrella"],
+      "sound_ids": [],
+      "location_id": "loc_exit3"
+    },
+    {
+      "step": 5,
+      "id": "step_05_leave_for_help",
+      "title": "小满短暂离开去求助",
+      "description": "她把父亲扶到避雨处，把行李箱推到他身边挡着，转身冲进雨里——行李箱滚轮声随她快步远去。",
+      "standee_ids": ["standee_lin_xiaoman", "standee_lin_guoping"],
+      "item_ids": ["item_suitcase"],
+      "sound_ids": ["sound_luggage_away"],
+      "location_id": "loc_shelter"
+    },
+    {
+      "step": 6,
+      "id": "step_06_return_steps",
+      "title": "折返脚步",
+      "description": "几秒后，她跑向站务岗亭，又跑进便利店；急促的折返脚步由远及近。",
+      "standee_ids": ["standee_lin_xiaoman", "standee_station_staff"],
+      "item_ids": ["item_suitcase"],
+      "sound_ids": ["sound_return_steps"],
+      "location_id": "loc_guard_post"
+    },
+    {
+      "step": 7,
+      "id": "step_07_konbini",
+      "title": "便利店购买毛巾热水",
+      "description": "小满跑进便利店买了毛巾和热水，跟着站务员一起跑回来。",
+      "standee_ids": ["standee_lin_xiaoman"],
+      "item_ids": ["item_towel", "item_hot_water", "item_wrapper"],
+      "sound_ids": ["sound_konbini_bell"],
+      "location_id": "loc_konbini"
+    },
+    {
+      "step": 8,
+      "id": "step_08_staff_help",
+      "title": "站务员协助",
+      "description": "站务员询问要不要叫急救；小满用毛巾死死按住父亲膝盖，最终叫车半扶半架带他离开。",
+      "standee_ids": ["standee_station_staff", "standee_lin_xiaoman", "standee_lin_guoping"],
+      "item_ids": ["item_towel", "item_hot_water", "item_old_umbrella"],
+      "sound_ids": ["sound_whistle"],
+      "location_id": "loc_shelter"
+    },
+    {
+      "step": 9,
+      "id": "step_09_leave_together",
+      "title": "最终共同离开",
+      "description": "小满叫了车，半扶半架地把父亲带走；他手里还紧紧抱着那把断了骨的旧伞。",
+      "standee_ids": ["standee_lin_xiaoman", "standee_lin_guoping"],
+      "item_ids": ["item_old_umbrella"],
+      "sound_ids": [],
+      "location_id": "loc_exit3"
+    }
+  ],
+  "contradictions": [
+    {
+      "id": "contradiction_1",
+      "title": "矛盾一：远去的行李箱声之后，为什么还有脚步？",
+      "required_clues": ["clue_C2"],
+      "summary": "行李箱滚轮声远去约六秒后，音轨里藏着另一组由远及近的急促脚步声，随后是便利店门铃与塑料袋声。"
+    },
+    {
+      "id": "contradiction_2",
+      "title": "矛盾二：伞边的毛巾包装纸",
+      "required_clues": ["clue_C3"],
+      "summary": "旧伞骨缝里的便利店包装纸，与 C 线小满手机里的支付记录互证：同一家便利店、同一时间、毛巾与热水。"
+    },
+    {
+      "id": "contradiction_3",
+      "title": "矛盾三：灰色颗粒与翻新地坪",
+      "required_clues": ["clue_04"],
+      "summary": "灰色防滑地坪颗粒对应南站 3 号出口外新翻新的地面；站务员证词证实小满曾跑回来求助并去买毛巾。"
+    }
+  ],
+  "truth_conditions": {
+    "all_of": [
+      { "has_clue": "clue_A1" },
+      { "has_clue": "clue_A2" },
+      { "has_clue": "clue_C2" },
+      { "has_clue": "clue_C3" },
+      { "has_clue": "clue_04" }
+    ]
+  }
+}

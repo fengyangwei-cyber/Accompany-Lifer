@@ -1,0 +1,30 @@
+# Node
+node_modules/
+dist/
+__pycache__/
+*.py[cod]
+coverage/
+*.log
+
+# Vite
+.vite/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local env
+.env
+.env.local
+.env.*.local
+
+# Build output
+build/
+
+# WorkBuddy local data
+.workbuddy/

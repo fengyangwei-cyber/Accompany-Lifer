@@ -1,0 +1,320 @@
+{
+  "id": "scene_05_recommit",
+  "title": "第五场 阿倾修正委托",
+  "entry": "scene_05_recommit.open_stage",
+  "meta": {
+    "time": "周日，近午（承接第四场）",
+    "location": "事务所",
+    "lighting": "冷蓝退去，回到事务所暖光；窗外雨仍在下，天色阴沉",
+    "audio": "雨声、挂钟、主理人手机接连响起的消息提示音（列车时刻提醒、小满的车次动态）",
+    "screen": "recommit",
+    "layer": "reality"
+  },
+  "nodes": [
+    {
+      "id": "scene_05_recommit.open_stage",
+      "type": "narration",
+      "variant": "stage",
+      "text": "主伞骨已经校直。主理人从抽屉里取出一卷新护套，又把老林缠过的铁丝放在旁边。",
+      "next": "scene_05_recommit.choice_repair_style"
+    },
+    {
+      "id": "scene_05_recommit.choice_repair_style",
+      "type": "choice",
+      "prompt": "最后一步：你想怎样修复这把旧伞？",
+      "hint": "修复不是抹掉过去。两种做法都能让它继续遮雨，只决定哪些痕迹留下来。",
+      "options": [
+        {
+          "id": "keep_scars",
+          "text": "保留七处旧痕，只在断骨处加固",
+          "effects": {
+            "repair_style": "保留旧痕"
+          },
+          "next": "scene_05_recommit.branch_repair"
+        },
+        {
+          "id": "make_new",
+          "text": "把主骨完全翻新，让外观尽量像新伞",
+          "effects": {
+            "repair_style": "全新"
+          },
+          "next": "scene_05_recommit.branch_repair"
+        }
+      ]
+    },
+    {
+      "id": "scene_05_recommit.branch_repair",
+      "type": "branch",
+      "cases": [
+        {
+          "when": {
+            "variable_eq": [
+              "repair_style",
+              "保留旧痕"
+            ]
+          },
+          "next": "scene_05_recommit.repair_kept"
+        }
+      ],
+      "next": "scene_05_recommit.repair_fresh"
+    },
+    {
+      "id": "scene_05_recommit.repair_kept",
+      "type": "narration",
+      "variant": "stage",
+      "text": "主骨处留下一道细细的加固痕迹，清晰可见。",
+      "next": "scene_05_recommit.aqing_reposition"
+    },
+    {
+      "id": "scene_05_recommit.repair_fresh",
+      "type": "narration",
+      "variant": "stage",
+      "text": "主骨处被完全翻新，看不出修补过的痕迹。",
+      "next": "scene_05_recommit.aqing_reposition"
+    },
+    {
+      "id": "scene_05_recommit.aqing_reposition",
+      "type": "narration",
+      "variant": "stage",
+      "text": "阿倾伸手去接修好的伞。台灯的光穿过它的手心，落在伞柄上。",
+      "next": "scene_05_recommit.return"
+    },
+    {
+      "id": "scene_05_recommit.return",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "text": "以后下雨，我还能来这儿找你吗？",
+      "emotion": "动摇",
+      "next": "scene_05_recommit.clock"
+    },
+    {
+      "id": "scene_05_recommit.clock",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "text": "挂钟跟我说，有些东西修好了，就再也不会说话了。",
+      "direction": "把手藏进袖子里",
+      "next": "scene_05_recommit.wish"
+    },
+    {
+      "id": "scene_05_recommit.wish",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "修好伞骨，你就能重新撑开了。……等你牵挂的那件事落了地，你才会变回一把普通的伞。",
+      "next": "scene_05_recommit.fear"
+    },
+    {
+      "id": "scene_05_recommit.fear",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "你害怕吗？",
+      "next": "scene_05_recommit.little"
+    },
+    {
+      "id": "scene_05_recommit.little",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "text": "……有一点。",
+      "emotion": "动摇沉默",
+      "next": "scene_05_recommit.ordinary"
+    },
+    {
+      "id": "scene_05_recommit.ordinary",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "text": "我还能替他们挡雨。只要你把伞骨修直，我就还和前十五年一样有用。",
+      "next": "scene_05_recommit.closer"
+    },
+    {
+      "id": "scene_05_recommit.closer",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "text": "把我送到南站。老林看见我修好了，就会去。小满看见我在他手里，也不会再生气。",
+      "next": "scene_05_recommit.measure"
+    },
+    {
+      "id": "scene_05_recommit.measure",
+      "type": "narration",
+      "variant": "stage",
+      "text": "它用两根手指在柜台上量了量距离，慢慢往中间挪了挪。两道指影碰在了一起。",
+      "next": "scene_05_recommit.let_go"
+    },
+    {
+      "id": "scene_05_recommit.let_go",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "text": "别问了。先把我修好，送我去。",
+      "direction": "手指攥紧了伞柄",
+      "next": "scene_05_recommit.pause"
+    },
+    {
+      "id": "scene_05_recommit.pause",
+      "type": "narration",
+      "variant": "stage",
+      "text": "我们谁也没出声。挂钟轻轻走了一格。阿倾望着那两道指影，忽然又想起南站的雨。",
+      "next": "scene_05_recommit.line_aqing_01"
+    },
+    {
+      "id": "scene_05_recommit.line_aqing_01",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇",
+      "text": "你说，她那天喊“别来”的时候，是不是吓坏了？",
+      "next": "scene_05_recommit.line_steward_01"
+    },
+    {
+      "id": "scene_05_recommit.line_steward_01",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "她看见爸爸坐在雨里，怎么扶都扶不起来。换了我，我也怕。",
+      "next": "scene_05_recommit.line_aqing_02"
+    },
+    {
+      "id": "scene_05_recommit.line_aqing_02",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇",
+      "text": "老林一看她急，就只会说“没事”。",
+      "next": "scene_05_recommit.stage_touch_umbrella"
+    },
+    {
+      "id": "scene_05_recommit.stage_touch_umbrella",
+      "type": "narration",
+      "variant": "stage",
+      "text": "它伸出手，轻轻碰了碰修好的伞骨。",
+      "next": "scene_05_recommit.line_aqing_03"
+    },
+    {
+      "id": "scene_05_recommit.line_aqing_03",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇",
+      "text": "以前他说没事，我也信。后来我才发现，回家上楼，他得走一层，歇一层。",
+      "next": "scene_05_recommit.line_steward_02"
+    },
+    {
+      "id": "scene_05_recommit.line_steward_02",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "那……还照咱们说好的，把你送过去吗？",
+      "next": "scene_05_recommit.stage_long_silence"
+    },
+    {
+      "id": "scene_05_recommit.stage_long_silence",
+      "type": "narration",
+      "variant": "stage",
+      "text": "阿倾沉默了很久。窗外有列车远远驶过的声音。",
+      "next": "scene_05_recommit.line_aqing_04"
+    },
+    {
+      "id": "scene_05_recommit.line_aqing_04",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇",
+      "text": "我不知道。可只要我还在，他们就能站在同一把伞下。",
+      "next": "scene_05_recommit.stage_first_time_unsure"
+    },
+    {
+      "id": "scene_05_recommit.stage_first_time_unsure",
+      "type": "narration",
+      "variant": "stage",
+      "text": "它把伞柄往主理人手边推了半寸，又轻轻拉了回来。",
+      "next": "scene_05_recommit.line_aqing_05"
+    },
+    {
+      "id": "scene_05_recommit.line_aqing_05",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇",
+      "text": "那就送我去南站。让他们再试一次。",
+      "next": "scene_05_recommit.line_steward_boundary"
+    },
+    {
+      "id": "scene_05_recommit.line_steward_boundary",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "你让我送的哪是伞。你是要他们照老样子，再走一遍。",
+      "next": "scene_05_recommit.line_aqing_private_fear"
+    },
+    {
+      "id": "scene_05_recommit.line_aqing_private_fear",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇沉默",
+      "text": "我怕他们不再需要一把会说话的伞。",
+      "next": "scene_05_recommit.line_steward_last_question"
+    },
+    {
+      "id": "scene_05_recommit.line_steward_last_question",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "……所以你就宁可一直坏着。坏着，才还有你的事，是吧。",
+      "next": "scene_05_recommit.stage_write_card"
+    },
+    {
+      "id": "scene_05_recommit.stage_write_card",
+      "type": "narration",
+      "variant": "stage",
+      "text": "主理人翻出那张被阿倾按出折角的委托卡，在原来那行字下面，添了一句。",
+      "next": "scene_05_recommit.commission_card"
+    },
+    {
+      "id": "scene_05_recommit.commission_card",
+      "type": "narration",
+      "variant": "card",
+      "title": "委托记录・委托修正",
+      "lines": [
+        "原委托：修好旧伞，周日雨前送达林国平手中。",
+        "阿倾的修正：把我送到南站，让父女像从前一样共伞。",
+        "主理人的备注：修好的是伞；要不要见面、怎样见面，由林国平和林小满自己决定。"
+      ],
+      "next": "scene_05_recommit.sfx_phone_vibrate"
+    },
+    {
+      "id": "scene_05_recommit.sfx_phone_vibrate",
+      "type": "audio",
+      "cue": "sfx_phone_message_alert",
+      "text": "主理人手机震动。屏幕上是两条时间提醒。",
+      "next": "scene_05_recommit.system_time_reminders"
+    },
+    {
+      "id": "scene_05_recommit.system_time_reminders",
+      "type": "narration",
+      "variant": "system",
+      "title": "时间提醒",
+      "lines": [
+        "林小满所乘车次：12:40 到站",
+        "林国平给自己写的提醒：11:30 出门，“早点到，风大”。"
+      ],
+      "next": "scene_05_recommit.line_aqing_06"
+    },
+    {
+      "id": "scene_05_recommit.line_aqing_06",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "direction": "望向窗外",
+      "emotion": "动摇",
+      "text": "快十一点半了。老林要换鞋了。",
+      "next": "scene_05_recommit.choice_5_1"
+    },
+    {
+      "id": "scene_05_recommit.choice_5_1",
+      "type": "choice",
+      "prompt": "门外的雨还在下。现在该怎样面对他们？",
+      "hint": "小满十二点四十到站，老林还在等这把伞。阿倾的旧方案和你自己的判断，已经不能同时成立。",
+      "options": [
+        {
+          "id": "proceed",
+          "text": "收起委托卡，拿上伞，去见他们。",
+          "next": "scene_05_recommit.checkpoint_04"
+        }
+      ]
+    },
+    {
+      "id": "scene_05_recommit.checkpoint_04",
+      "type": "checkpoint",
+      "checkpoint_id": "checkpoint_04",
+      "label": "存档点 ④：最终干预前",
+      "next_scene": "scene_06_intervention"
+    }
+  ]
+}

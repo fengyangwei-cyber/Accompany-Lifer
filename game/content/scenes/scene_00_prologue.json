@@ -1,0 +1,258 @@
+{
+  "id": "scene_00_prologue",
+  "title": "序章 雨夜旧物",
+  "entry": "scene_00_prologue.world_rule",
+  "meta": {
+    "time": "周五，18:32，事务所即将打烊",
+    "location": "万物告白事务所・旧物修复店",
+    "lighting": "暖黄台灯还未熄灭，窗外雨把街灯揉成模糊的冷色",
+    "audio": "雨声、挂钟、茶盏轻响、门边旧灯微弱的电流声",
+    "screen": "office",
+    "layer": "reality"
+  },
+  "nodes": [
+    {
+      "id": "scene_00_prologue.world_rule",
+      "type": "narration",
+      "variant": "stage",
+      "text": "你有没有想过，家里那些早就该扔掉的东西，为什么总有人舍不得？",
+      "vignette": "dark",
+      "next": "scene_00_prologue.cup"
+    },
+    {
+      "id": "scene_00_prologue.cup",
+      "type": "narration",
+      "variant": "stage",
+      "text": "杯口缺了一角。每天清早，还是有人把它转半圈，让缺口朝着自己。",
+      "vignette": "cup",
+      "next": "scene_00_prologue.watch"
+    },
+    {
+      "id": "scene_00_prologue.watch",
+      "type": "narration",
+      "variant": "stage",
+      "text": "表早就停了。每到星期天，还是有人把它拧上几圈。",
+      "vignette": "watch",
+      "next": "scene_00_prologue.rain"
+    },
+    {
+      "id": "scene_00_prologue.rain",
+      "type": "narration",
+      "variant": "stage",
+      "text": "一把伞用了十五年。它记得，伞下那两个人，最初只隔着一只小手的距离。",
+      "vignette": "rain",
+      "next": "scene_00_prologue.open"
+    },
+    {
+      "id": "scene_00_prologue.open",
+      "type": "narration",
+      "variant": "stage",
+      "text": "有些话，人没说出口。陪在身边的旧物，却记了一辈子。",
+      "next": "scene_00_prologue.shop"
+    },
+    {
+      "id": "scene_00_prologue.shop",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "我在这条街上开了间修复店。街坊们都叫我主理人。",
+      "direction": "把最后一把锉刀收进抽屉",
+      "next": "scene_00_prologue.hours"
+    },
+    {
+      "id": "scene_00_prologue.hours",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "白天，人们带着坏掉的东西来找我。到了晚上……",
+      "direction": "伸手去拉灯绳",
+      "next": "scene_00_prologue.first_whisper"
+    },
+    {
+      "id": "scene_00_prologue.first_whisper",
+      "type": "dialogue",
+      "speaker": "老挂钟",
+      "direction": "声音很轻，像从木头缝里传出来",
+      "text": "今天又打算这么早关门？",
+      "next": "scene_00_prologue.steward_first"
+    },
+    {
+      "id": "scene_00_prologue.steward_first",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "direction": "头也没抬，继续擦着柜台",
+      "text": "你自己瞧瞧，早过了营业时间了。",
+      "next": "scene_00_prologue.second_shift"
+    },
+    {
+      "id": "scene_00_prologue.second_shift",
+      "type": "dialogue",
+      "speaker": "老挂钟",
+      "text": "你知道我说的，不是白天那一班。",
+      "direction": "分针往回跳了一格",
+      "next": "scene_00_prologue.night"
+    },
+    {
+      "id": "scene_00_prologue.night",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "到了晚上，偶尔会有客人自己找上门。没带主人，也没带修理单。",
+      "direction": "把门牌翻到背面",
+      "next": "scene_00_prologue.invite_investigate"
+    },
+    {
+      "id": "scene_00_prologue.invite_investigate",
+      "type": "narration",
+      "variant": "system",
+      "text": "街坊们听见的，只有钟摆声。我却听得见它们说话。有时，一件旧物等了几十年，才等到有人肯听。",
+      "next": "scene_00_prologue.investigate_hub",
+      "title": "主理人手记"
+    },
+    {
+      "id": "scene_00_prologue.investigate_hub",
+      "type": "choice",
+      "prompt": "熄灯前，再听一会儿？",
+      "hint": "有些旧物不是来找你修东西。它们只是还有一句话没舍得说完。",
+      "layout": "grid",
+      "options": [
+        {
+          "id": "listen_clock",
+          "text": "听听那只突然慢下来的老挂钟",
+          "note": "它给今晚的客人多留了一分钟",
+          "condition": {
+            "not": {
+              "choice_made": "scene_00_prologue.investigate_hub:listen_clock"
+            }
+          },
+          "next": "scene_00_prologue.clock_line_01"
+        },
+        {
+          "id": "listen_cup",
+          "text": "看看柜台边那只旧茶盏",
+          "note": "茶早就凉了，杯沿却还温着",
+          "condition": {
+            "not": {
+              "choice_made": "scene_00_prologue.investigate_hub:listen_cup"
+            }
+          },
+          "next": "scene_00_prologue.cup_line_01"
+        },
+        {
+          "id": "listen_lamp",
+          "text": "碰一下门边那盏旧台灯",
+          "note": "灯罩上有雨水晃出的影子",
+          "condition": {
+            "not": {
+              "choice_made": "scene_00_prologue.investigate_hub:listen_lamp"
+            }
+          },
+          "next": "scene_00_prologue.lamp_line_01"
+        },
+        {
+          "id": "leave",
+          "text": "先不听了，准备关灯",
+          "next": "scene_00_prologue.before_leave"
+        }
+      ]
+    },
+    {
+      "id": "scene_00_prologue.clock_line_01",
+      "type": "dialogue",
+      "speaker": "老挂钟",
+      "text": "你听，窗缝里这阵风。以前她忘了带伞，就站在这儿等雨停。",
+      "next": "scene_00_prologue.clock_steward"
+    },
+    {
+      "id": "scene_00_prologue.clock_steward",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "你说的是哪位客人？",
+      "next": "scene_00_prologue.clock_line_02"
+    },
+    {
+      "id": "scene_00_prologue.clock_line_02",
+      "type": "dialogue",
+      "speaker": "老挂钟",
+      "direction": "钟摆停了一下",
+      "text": "名字嘛……我记不住。她倒是每回都跟我说，明天准是晴天。",
+      "next": "scene_00_prologue.investigate_hub"
+    },
+    {
+      "id": "scene_00_prologue.cup_line_01",
+      "type": "dialogue",
+      "speaker": "旧茶盏",
+      "text": "别急着关灯。那个人要是回来，茶还得是热的。",
+      "next": "scene_00_prologue.cup_steward"
+    },
+    {
+      "id": "scene_00_prologue.cup_steward",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "都这个点了，茶早凉了吧？",
+      "next": "scene_00_prologue.cup_line_02"
+    },
+    {
+      "id": "scene_00_prologue.cup_line_02",
+      "type": "dialogue",
+      "speaker": "旧茶盏",
+      "text": "那就再添点热水嘛。万一她一进门，手是冰的呢？",
+      "next": "scene_00_prologue.investigate_hub"
+    },
+    {
+      "id": "scene_00_prologue.lamp_line_01",
+      "type": "dialogue",
+      "speaker": "门边台灯",
+      "text": "关灯前，先把我照向门口。",
+      "next": "scene_00_prologue.lamp_steward"
+    },
+    {
+      "id": "scene_00_prologue.lamp_steward",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "为什么？",
+      "next": "scene_00_prologue.lamp_line_02"
+    },
+    {
+      "id": "scene_00_prologue.lamp_line_02",
+      "type": "dialogue",
+      "speaker": "门边台灯",
+      "text": "旧东西回来的时候，只认得亮着的地方。",
+      "next": "scene_00_prologue.investigate_hub"
+    },
+    {
+      "id": "scene_00_prologue.before_leave",
+      "type": "narration",
+      "variant": "stage",
+      "text": "主理人把手搭在灯绳上。墙上的老挂钟又慢了半拍，雨声却在门边忽然清楚起来。",
+      "next": "scene_00_prologue.clock_goodbye"
+    },
+    {
+      "id": "scene_00_prologue.clock_goodbye",
+      "type": "dialogue",
+      "speaker": "老挂钟",
+      "direction": "钟摆悬在半空，声音比刚才清楚了些",
+      "text": "灯先别关。今天晚上，还有一件东西没把话说完。",
+      "next": "scene_00_prologue.steward_goodbye"
+    },
+    {
+      "id": "scene_00_prologue.steward_goodbye",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "direction": "看向门缝下被雨浸亮的一线光",
+      "text": "那就再等一会儿。",
+      "next": "scene_00_prologue.door_shadow"
+    },
+    {
+      "id": "scene_00_prologue.door_shadow",
+      "type": "narration",
+      "variant": "stage",
+      "text": "笃。笃。笃。门板很低的地方，像是有什么东西在轻轻碰它。",
+      "next": "scene_00_prologue.checkpoint"
+    },
+    {
+      "id": "scene_00_prologue.checkpoint",
+      "type": "checkpoint",
+      "checkpoint_id": "checkpoint_00",
+      "label": "序章结束：雨夜来客",
+      "next_scene": "scene_01_arrival"
+    }
+  ]
+}

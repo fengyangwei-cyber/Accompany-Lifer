@@ -39,7 +39,7 @@ Console.WriteLine(WindowsPlatformProbe.Describe());
 Console.WriteLine("Capture adapters start disabled and require capability leases.");
 
 using var audioPipeline = new WebRtcAudioProcessingPipeline();
-var audioSessionFactory = new WindowsAudioCaptureSessionFactory();
+var audioSessionFactory = new WindowsAudioCaptureSessionFactory(MicrophoneChoice.Read);
 var uiAutomationProbeClient = new IsolatedUiAutomationProbeClient(
     UiAutomationWorkerLaunchOptionsFactory.CreateForCurrentEntryProcess());
 var windowObservationStore = new WindowActivityObservationStore();
@@ -300,7 +300,9 @@ try
     await Task.WhenAll(
         Youling.Infrastructure.Windows.Ipc.DictationClient.Pipe is { } voicePipe
             ? new DictationServer(coordinator, audioPipeline, localVoiceGate, voicePipe,
-                runtime: voiceGateRuntime, recognizeAsync: cloudSpeech.RecognizeAsync).RunAsync(shutdown.Token)
+                recognizeAsync: cloudSpeech.RecognizeAsync,
+                recognizePartialAsync: (pcm, cancellation) =>
+                    cloudSpeech.RecognizeAsync(pcm, cancellation, reserveUsage: false)).RunAsync(shutdown.Token)
             : Task.CompletedTask,
         Youling.Infrastructure.Windows.Ipc.SceneClient.Pipe is { } scenePipe
             ? new SceneServer(coordinator, windowObservationStore, sceneEvidenceEngine,

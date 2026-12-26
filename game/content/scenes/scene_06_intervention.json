@@ -1,0 +1,674 @@
+{
+  "id": "scene_06_intervention",
+  "title": "第六场 现实干预与结局分歧",
+  "entry": "scene_06_intervention.open_stage_01",
+  "meta": {
+    "time": "周日，11:30–13:00 之后",
+    "location": "事务所 / 林国平家 / 南站（按结局切换）",
+    "lighting": "雨日灰白；南站为冷调大厅光与出口雨幕；事务所结局三转为傍晚暖光",
+    "audio": "雨声、列车到站广播、门铃、消息提示音、行李箱轮、玄关换鞋声",
+    "screen": "message",
+    "layer": "reality"
+  },
+  "nodes": [
+    {
+      "id": "scene_06_intervention.open_stage_01",
+      "background": "lin_home",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林家玄关。林国平换好鞋，伸手往门后一摸，摸了个空。他看了看那把新伞，又低头去翻修伞店的地址。",
+      "next": "scene_06_intervention.open_stage_02"
+    },
+    {
+      "id": "scene_06_intervention.open_stage_02",
+      "background": "station",
+      "type": "narration",
+      "variant": "stage",
+      "text": "列车上，小满在和爸爸的聊天框里打了几个字，又删掉了。事务所里，阿倾抬头看着挂钟。",
+      "next": "scene_06_intervention.line_aqing_01"
+    },
+    {
+      "id": "scene_06_intervention.line_aqing_01",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "站直又歪回去",
+      "text": "十一点半了。现在就去南站。老林还肯站到那儿，这个家就没散。",
+      "next": "scene_06_intervention.final_action"
+    },
+    {
+      "id": "scene_06_intervention.final_action",
+      "background": "office_reality",
+      "type": "action",
+      "prompt": "主理人要怎样回应阿倾？",
+      "hint": "伞可以替他们遮雨，却不能替他们决定怎样靠近。此刻的选择，不是替阿倾完成一件委托，而是决定自己愿意承担哪一种后果。",
+      "options": [
+        {
+          "id": "action_a",
+          "text": "按阿倾的旧办法，带伞去南站，陪老林接小满。",
+          "effects": {
+            "final_action": "A"
+          },
+          "next": "scene_06_intervention.a_open"
+        },
+        {
+          "id": "action_b",
+          "text": "赶去林家，劝老林在家等，陪他给小满发条消息。",
+          "effects": {
+            "final_action": "B"
+          },
+          "next": "scene_06_intervention.b_open"
+        },
+        {
+          "id": "action_c",
+          "text": "不替伞作证，请父女俩来店里，自己听、自己说。",
+          "effects": {
+            "final_action": "C"
+          },
+          "next": "scene_06_intervention.c_open"
+        },
+        {
+          "id": "action_d",
+          "text": "把修好的伞留在店里，等老林来取。",
+          "effects": {
+            "final_action": "D"
+          },
+          "next": "scene_06_intervention.d_open"
+        }
+      ]
+    },
+    {
+      "id": "scene_06_intervention.a_open",
+      "background": "station",
+      "type": "narration",
+      "variant": "stage",
+      "text": "主理人拿起修好的旧伞，出门向南站走去。阿倾跟在灯下，脸上终于有了把握。",
+      "next": "scene_06_intervention.a_epilogue_station_01"
+    },
+    {
+      "id": "scene_06_intervention.a_epilogue_station_01",
+      "background": "station",
+      "type": "narration",
+      "variant": "stage",
+      "text": "南站 3 号出口。林国平接过旧伞，摸着加固过的伞骨，固执地站到人流最显眼的位置。小满出站，一眼看见了父亲和那把熟悉的藏青伞。",
+      "next": "scene_06_intervention.a_epilogue_line_xiaoman_01"
+    },
+    {
+      "id": "scene_06_intervention.a_epilogue_line_xiaoman_01",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "text": "你怎么又来了？",
+      "next": "scene_06_intervention.a_epilogue_line_guoping_01"
+    },
+    {
+      "id": "scene_06_intervention.a_epilogue_line_guoping_01",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "direction": "把伞倾向她",
+      "text": "习惯了。",
+      "next": "scene_06_intervention.a_epilogue_line_xiaoman_02"
+    },
+    {
+      "id": "scene_06_intervention.a_epilogue_line_xiaoman_02",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "text": "膝盖不要了？",
+      "next": "scene_06_intervention.a_epilogue_line_guoping_02"
+    },
+    {
+      "id": "scene_06_intervention.a_epilogue_line_guoping_02",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "没事。",
+      "next": "scene_06_intervention.a_epilogue_line_xiaoman_03"
+    },
+    {
+      "id": "scene_06_intervention.a_epilogue_line_xiaoman_03",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "direction": "接过伞，又悄悄推回父亲那边",
+      "text": "……你每次都说没事。",
+      "next": "scene_06_intervention.a_epilogue_stage_shared_umbrella"
+    },
+    {
+      "id": "scene_06_intervention.a_epilogue_stage_shared_umbrella",
+      "type": "narration",
+      "variant": "stage",
+      "text": "伞在两个人之间来回了两次，最后还是偏向小满。她扶住父亲的胳膊，老林却在她低头看路时，被伤膝坠得悄悄扶了一把栏杆。",
+      "next": "scene_06_intervention.a_epilogue_line_aqing"
+    },
+    {
+      "id": "scene_06_intervention.a_epilogue_line_aqing",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "站直又歪回去",
+      "text": "你看，她看到我，还是会笑的。这次……接到了。",
+      "next": "scene_06_intervention.ending"
+    },
+    {
+      "id": "scene_06_intervention.b_open",
+      "background": "lin_home",
+      "type": "narration",
+      "variant": "stage",
+      "text": "主理人赶去林家。林国平已经换好鞋，正准备出门。",
+      "next": "scene_06_intervention.b_line_steward_01"
+    },
+    {
+      "id": "scene_06_intervention.b_line_steward_01",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "林师傅，我是修伞的。伞还没给您呢。……您现在还要去南站？小满知道了，又该着急了。",
+      "next": "scene_06_intervention.b_line_guoping_01"
+    },
+    {
+      "id": "scene_06_intervention.b_line_guoping_01",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "direction": "本能地笑",
+      "text": "那怎么行，小满十二点四十就到，她出来看不见人，会失落的。",
+      "next": "scene_06_intervention.b_line_steward_02"
+    },
+    {
+      "id": "scene_06_intervention.b_line_steward_02",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "direction": "指了指他缠着绷带的膝盖",
+      "text": "您听我说完这一句。您今天要是再倒在站口，她下车看见的，可就不是接她的爸了。",
+      "next": "scene_06_intervention.b_stage_sit_down"
+    },
+    {
+      "id": "scene_06_intervention.b_stage_sit_down",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林国平低头看了看自己的膝盖，气势弱了下去，慢慢坐回沙发。",
+      "next": "scene_06_intervention.b_line_guoping_02"
+    },
+    {
+      "id": "scene_06_intervention.b_line_guoping_02",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "……那我不去，她会不会以为，我还在为上次的事生气？",
+      "next": "scene_06_intervention.b_stage_suggest_message"
+    },
+    {
+      "id": "scene_06_intervention.b_stage_suggest_message",
+      "type": "narration",
+      "variant": "stage",
+      "text": "主理人把自己的手机递过去。“要不，趁她还没下车，先跟她说一声？说什么由您定，我只帮忙递过去。”",
+      "next": "scene_06_intervention.composer_b"
+    },
+    {
+      "id": "scene_06_intervention.composer_b",
+      "type": "composer",
+      "prompt": "消息拼句器：替老林给小满发一条消息",
+      "hint": "从七个模块中选择组合，预览拼合后的消息与小满的回复；不同组合会改变结局二的误解方向。",
+      "next": "scene_06_intervention.b_after_composer"
+    },
+    {
+      "id": "scene_06_intervention.b_after_composer",
+      "type": "narration",
+      "variant": "stage",
+      "text": "消息发出去了。林国平盯着手机屏幕，像在等一个答复。",
+      "next": "scene_06_intervention.b_epilogue_home_01"
+    },
+    {
+      "id": "scene_06_intervention.b_epilogue_home_01",
+      "background": "lin_home",
+      "type": "narration",
+      "variant": "stage",
+      "text": "下午，小满拖着行李箱回到家。她先看见沙发上的父亲，又看见茶几上一直亮着的手机。她没有再争，只去卧室抱来毯子，轻轻盖在父亲身上。",
+      "next": "scene_06_intervention.b_epilogue_line_xiaoman_01"
+    },
+    {
+      "id": "scene_06_intervention.b_epilogue_line_xiaoman_01",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "direction": "把毯子往上拉了拉",
+      "text": "……算你听话。",
+      "next": "scene_06_intervention.b_epilogue_line_guoping_01"
+    },
+    {
+      "id": "scene_06_intervention.b_epilogue_line_guoping_01",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "direction": "闭着眼，没有拆穿",
+      "text": "嗯。没去。",
+      "next": "scene_06_intervention.b_epilogue_stage_misread"
+    },
+    {
+      "id": "scene_06_intervention.b_epilogue_stage_misread",
+      "type": "narration",
+      "variant": "stage",
+      "text": "两个人都退了一步：一个没有出门，一个放轻了脾气。可谁也没有问，对方究竟是担心，还是愧疚。林国平等到天黑，也没等到一句完整的解释。",
+      "next": "scene_06_intervention.b_epilogue_line_aqing"
+    },
+    {
+      "id": "scene_06_intervention.b_epilogue_line_aqing",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇",
+      "text": "他没去。她也回来了。……可为什么，他们离得比下雨那天还远？",
+      "next": "scene_06_intervention.ending"
+    },
+    {
+      "id": "scene_06_intervention.c_open",
+      "background": "lin_home",
+      "type": "narration",
+      "variant": "stage",
+      "text": "主理人赶到林家时，门刚开了一条缝。林国平一眼看见了那把修好的伞。",
+      "next": "scene_06_intervention.c_line_steward_01"
+    },
+    {
+      "id": "scene_06_intervention.c_line_steward_01",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "林师傅，我不是来替小满劝您的。伞修好了，里面还留着些声音，您和她都没听完。您愿意跟我回店里，自己听一遍吗？",
+      "next": "scene_06_intervention.c_stage_guoping_hesitate"
+    },
+    {
+      "id": "scene_06_intervention.c_stage_guoping_hesitate",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林国平将信将疑，手却已经松开了门把。",
+      "next": "scene_06_intervention.c_stage_message_step"
+    },
+    {
+      "id": "scene_06_intervention.c_stage_message_step",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林国平点点头，掏出手机。“那……我先跟她说一声，省得她下车到处找我。”",
+      "next": "scene_06_intervention.composer_c"
+    },
+    {
+      "id": "scene_06_intervention.composer_c",
+      "type": "composer",
+      "prompt": "消息拼句器：发出稳住小满的消息",
+      "hint": "默认推荐组合为模块 ①+④+⑤：“今天我不去接你。锅里有汤，到了给我打个电话。”",
+      "next": "scene_06_intervention.c_line_aqing_resist"
+    },
+    {
+      "id": "scene_06_intervention.c_line_aqing_resist",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "紧张辩解",
+      "text": "等一下。别叫她来。……他们要是当面把话说清了，还要我干什么。",
+      "next": "scene_06_intervention.c_line_steward_boundary"
+    },
+    {
+      "id": "scene_06_intervention.c_line_steward_boundary",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "你让他们听见就行。听完怎么想，是他们的事。",
+      "next": "scene_06_intervention.c_retry_branch"
+    },
+    {
+      "id": "scene_06_intervention.c_retry_branch",
+      "type": "branch",
+      "cases": [
+        {
+          "when": {
+            "variable_eq": [
+              "rapport_C",
+              "低"
+            ]
+          },
+          "next": "scene_06_intervention.c_retry_choice"
+        }
+      ],
+      "next": "scene_06_intervention.c_invite_ok"
+    },
+    {
+      "id": "scene_06_intervention.c_invite_ok",
+      "type": "narration",
+      "variant": "stage",
+      "text": "回到店里，林国平还在反复看那条消息。主理人拨通小满的电话：“小满，你爸跟我在店里等你。他没去南站。下车后，能来一趟吗？咱们一起把那天的事听完。”",
+      "next": "scene_06_intervention.c_reply_branch"
+    },
+    {
+      "id": "scene_06_intervention.c_reply_branch",
+      "type": "branch",
+      "cases": [
+        {
+          "when": {
+            "variable_eq": [
+              "rapport_C",
+              "高"
+            ]
+          },
+          "next": "scene_06_intervention.c_reply_high"
+        }
+      ],
+      "next": "scene_06_intervention.c_reply_mid"
+    },
+    {
+      "id": "scene_06_intervention.c_reply_high",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "text": "地址发我。……这回我不光想听，我还要当面问问他。",
+      "next": "scene_06_intervention.c_outro"
+    },
+    {
+      "id": "scene_06_intervention.c_reply_mid",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "text": "……我把行李放一下就来。复查单和病历我都带着。",
+      "next": "scene_06_intervention.c_outro"
+    },
+    {
+      "id": "scene_06_intervention.c_outro",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林国平盯着手机，眼眶忽然有点红——他站在窗边等女儿的习惯，她一直都知道。",
+      "next": "scene_06_intervention.c_epilogue_gate"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_gate",
+      "type": "branch",
+      "cases": [
+        {
+          "when": {
+            "all_of": [
+              {
+                "variable_eq": [
+                  "truth_level",
+                  2
+                ]
+              },
+              {
+                "any_of": [
+                  {
+                    "variable_eq": [
+                      "rapport_C",
+                      "高"
+                    ]
+                  },
+                  {
+                    "variable_eq": [
+                      "rapport_C",
+                      "中"
+                    ]
+                  },
+                  {
+                    "variable_eq": [
+                      "invite_retry_succeeded",
+                      true
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "next": "scene_06_intervention.c_epilogue_family_01"
+        }
+      ],
+      "next": "scene_06_intervention.c_epilogue_partial_01"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_partial_01",
+      "background": "office_reality",
+      "type": "narration",
+      "variant": "stage",
+      "text": "事务所的灯一直亮着，门外却始终没有响起第二组脚步。林国平坐在椅子上，把手机握得发烫。阿倾原本准备好的解释，一句也没能送出去。",
+      "next": "scene_06_intervention.c_epilogue_partial_line_aqing"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_partial_line_aqing",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇",
+      "text": "他们还是没来。……是不是太晚了。我说什么，都没用了。",
+      "next": "scene_06_intervention.c_epilogue_partial_line_steward"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_partial_line_steward",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "伞能挡雨。……别的，得他们自己来。",
+      "next": "scene_06_intervention.ending"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_family_01",
+      "background": "office_reality",
+      "type": "narration",
+      "variant": "stage",
+      "text": "13:20，事务所暖黄色的灯全部亮起。小满拖着行李箱进门，先看见坐在椅子上的父亲——膝盖上盖着毯子，手边是复查资料——而不是准备再次冲向车站的父亲。",
+      "next": "scene_06_intervention.c_epilogue_line_xiaoman_01"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_xiaoman_01",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "text": "你真没去？",
+      "next": "scene_06_intervention.c_epilogue_line_guoping_01"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_guoping_01",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "小满，爸……",
+      "next": "scene_06_intervention.c_epilogue_line_aqing_01"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_aqing_01",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "站直又歪回去",
+      "text": "让我来。他们一见面，又得吵起来。",
+      "next": "scene_06_intervention.c_epilogue_line_steward_01"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_steward_01",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "不。让他们自己说。",
+      "next": "scene_06_intervention.c_epilogue_stage_first_grip"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_stage_first_grip",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林国平先握住旧伞。雨声从伞骨里回来了：箱子已经停下，脚步却朝远处跑开，又比倒地时更急地跑回来。",
+      "next": "scene_06_intervention.c_epilogue_line_guoping_02"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_guoping_02",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "direction": "手指发抖，不敢看女儿",
+      "text": "那天……我就听见一句“别来”。我还当你是嫌我，让站口那么多人看着。",
+      "next": "scene_06_intervention.c_epilogue_line_xiaoman_02"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_xiaoman_02",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "direction": "开口时已经带了哭腔",
+      "text": "我怕你起不来。爸……我怕我晚回来一步，叫都叫不醒你。",
+      "next": "scene_06_intervention.c_epilogue_stage_second_grip"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_stage_second_grip",
+      "type": "narration",
+      "variant": "stage",
+      "text": "小满伸手覆上伞柄。她摸到那道低矮的旧握痕，也看见了父亲在空楼道里一次次校正伞骨、把伞倾向一个并不存在的位置。",
+      "next": "scene_06_intervention.c_epilogue_line_xiaoman_03"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_xiaoman_03",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "text": "我让你别来，不是嫌你。",
+      "next": "scene_06_intervention.c_epilogue_line_guoping_03"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_guoping_03",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "我知道。",
+      "next": "scene_06_intervention.c_epilogue_line_xiaoman_04"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_xiaoman_04",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "text": "你不知道。你每次都“知道”，然后下次还是自己扛。",
+      "next": "scene_06_intervention.c_epilogue_line_guoping_04"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_guoping_04",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "以后……我先问你还想不想我去。",
+      "next": "scene_06_intervention.c_epilogue_line_xiaoman_05"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_xiaoman_05",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "text": "这回你得真问。我说不用，你就真别来。……真要来，把腿养好了再来。别拿膝盖等。",
+      "next": "scene_06_intervention.c_epilogue_stage_watch"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_stage_watch",
+      "type": "narration",
+      "variant": "stage",
+      "text": "林国平重重点头。阿倾站在旁边，第一次没有替任何一句台词解释。",
+      "next": "scene_06_intervention.c_epilogue_line_aqing_02"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_aqing_02",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇",
+      "text": "他们没按你说的做。",
+      "next": "scene_06_intervention.c_epilogue_line_steward_02"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_steward_02",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "他们按自己的做了。",
+      "next": "scene_06_intervention.c_epilogue_stage_center"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_stage_center",
+      "type": "narration",
+      "variant": "stage",
+      "text": "父女一起握住旧伞。这一次，谁也没有刻意把伞推向另一边；两个人先向中间靠近了半步。伞面仍有些歪，却正好把他们都遮住。",
+      "next": "scene_06_intervention.c_epilogue_line_aqing_03"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_line_aqing_03",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "结局三",
+      "text": "他们往中间站一点……我就不用歪了。",
+      "next": "scene_06_intervention.c_epilogue_stage_rain_stops"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_stage_rain_stops",
+      "type": "narration",
+      "variant": "stage",
+      "text": "阿倾右袖的湿痕慢慢变淡，没有完全干透。窗外的雨由密转疏。林国平撑开旧伞，小满挽住他的手臂，两个人走进雨后的暖光。",
+      "next": "scene_06_intervention.c_epilogue_stage_light_off"
+    },
+    {
+      "id": "scene_06_intervention.c_epilogue_stage_light_off",
+      "type": "narration",
+      "variant": "stage",
+      "text": "事务所里，阿倾慢慢收起人的轮廓。主理人拉动灯绳，挂钟没有再拦她。门槛留着一点水光，最后一格灯也暗了下去。",
+      "next": "scene_06_intervention.ending"
+    },
+    {
+      "id": "scene_06_intervention.c_retry_choice",
+      "type": "choice",
+      "prompt": "她还在犹豫。再邀请一次吗？",
+      "hint": "主理人需用“毛巾包装纸 + 支付记录 + 复查单”再次电话邀请，可挽回一次；仍失败则降级结局二。",
+      "options": [
+        {
+          "id": "retry_with_evidence",
+          "text": "用毛巾包装纸、支付记录和复查单再次邀请",
+          "note": "需要线索：毛巾与支付记录（C 线）、复查单与医嘱（B 线）；挽回成功则保留结局三可能",
+          "condition": {
+            "all_of": [
+              {
+                "has_clue": "clue_C3"
+              },
+              {
+                "has_clue": "clue_B3"
+              }
+            ]
+          },
+          "effects": {
+            "invite_retry_succeeded": true
+          },
+          "next": "scene_06_intervention.c_retry_success"
+        },
+        {
+          "id": "give_up",
+          "text": "不再勉强她，就这样吧",
+          "note": "放弃挽回，结局将降级为结局二",
+          "effects": {
+            "invite_retry_succeeded": false
+          },
+          "next": "scene_06_intervention.c_retry_fail"
+        }
+      ]
+    },
+    {
+      "id": "scene_06_intervention.c_retry_success",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "text": "……行，我说不过您。地址发我。我放下行李就过去。",
+      "next": "scene_06_intervention.c_epilogue_gate"
+    },
+    {
+      "id": "scene_06_intervention.c_retry_fail",
+      "type": "narration",
+      "variant": "stage",
+      "text": "电话那头沉默了一会儿，终究没有答应来店里。林国平捏着手机，望向窗外的雨。",
+      "next": "scene_06_intervention.c_epilogue_partial_01"
+    },
+    {
+      "id": "scene_06_intervention.d_open",
+      "background": "office_reality",
+      "type": "narration",
+      "variant": "stage",
+      "text": "事务所里，主理人把修好的旧伞放回伞架，没有出门。",
+      "next": "scene_06_intervention.d_line_aqing"
+    },
+    {
+      "id": "scene_06_intervention.d_line_aqing",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "站直又歪回去",
+      "text": "你真的……不送我去吗？只要我站到他们中间，就还能像从前一样。",
+      "next": "scene_06_intervention.d_line_steward"
+    },
+    {
+      "id": "scene_06_intervention.d_line_steward",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "委托上写的是修伞，我修好了。见不见面、开不开口，那是他们自己的事，我替不了。",
+      "next": "scene_06_intervention.d_epilogue_stage_01"
+    },
+    {
+      "id": "scene_06_intervention.d_epilogue_stage_01",
+      "background": "office_reality",
+      "type": "narration",
+      "variant": "stage",
+      "text": "雨按时落下来。林家玄关，林国平最终拿起了那把新折叠伞；南站出口，小满拖着行李人群里找了一下，没有看见熟悉的藏青色。",
+      "next": "scene_06_intervention.d_epilogue_stage_02"
+    },
+    {
+      "id": "scene_06_intervention.d_epilogue_stage_02",
+      "type": "narration",
+      "variant": "stage",
+      "text": "事务所里，修好的旧伞留在橱窗旁。阿倾慢慢走回伞架，站成一把安静的伞。右袖的湿痕还在，雨声填满了整个房间。",
+      "next": "scene_06_intervention.ending"
+    },
+    {
+      "id": "scene_06_intervention.ending",
+      "type": "ending"
+    }
+  ]
+}

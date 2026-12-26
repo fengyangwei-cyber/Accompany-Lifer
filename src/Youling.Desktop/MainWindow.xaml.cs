@@ -87,13 +87,31 @@ public partial class MainWindow : Window
         _petProbe.Closed += (_, _) =>
         {
             _petProbe = null;
+            if (!_closed) StopScene();
             PetButton.Content = "请到桌面";
             PetButton.IsEnabled = !_paused;
         };
         _petProbe.SetCoat(_preferences.Coat);
         _petProbe.SetSpirit(_spirit);
-        _petProbe.TalkRequested += () => StartDictation(false);
+        _petProbe.SetInputVisible(_preferences.ShowPetInput);
+        _petProbe.TalkRequested += () => StartDictation(false, fromPet: true);
+        _petProbe.MessageSubmitted += Respond;
+        _petProbe.ActiveMode = () => _autonomous != null ? PetCommand.Autonomous :
+            _shared != null ? PetCommand.Share : _watch != null ? PetCommand.Local : null;
+        _petProbe.CommonStoryActive = () => CommonStoryActive;
+        _petProbe.CommandRequested += OnPetCommand;
+        _petProbe.ActionRequested += OnCompanionActionRequested;
+        _petProbe.InputVisibilityChanged += visible =>
+        {
+            _preferences = _preferences with { ShowPetInput = visible };
+            try { _preferences.Save(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Feedback.Text = "输入栏开关仅本次生效，设置未能保存。";
+            }
+        };
         _petProbe.Show();
+        _nextIdleTheater = Environment.TickCount64 + 10_000;
         PetButton.Content = "收起伙伴";
         ShowMode();
     }
@@ -125,8 +143,11 @@ public partial class MainWindow : Window
         }
         if (_dictating) return;
         var input = Message.Text.Trim();
+        var fromVoice = _dictatedDraft;
+        _dictatedDraft = false;
         Message.Clear();
-        Respond(input);
+        if (fromVoice) RespondFromVoice(input);
+        else Respond(input);
         Message.Focus();
     }
 
@@ -176,6 +197,10 @@ public partial class MainWindow : Window
             _ready = true;
             InitializeCompanion();
             UpdateControlStatus();
+            if (_petProbe == null && _spirit?.ArchetypeId == "tide" && !_paused &&
+                Environment.GetEnvironmentVariable("YOULING_VERIFY") != "1" &&
+                System.IO.File.Exists(System.IO.Path.Combine(Youling.Gateway.Protocol.CloudPreferences.DirectoryPath, "fisharchive-q.png")))
+                OpenPetProbe_Click(this, new RoutedEventArgs());
             _ = RefreshPrivacyAsync();
             var ticks = 0;
             _timer.Tick += (_, _) =>
@@ -251,7 +276,7 @@ public partial class MainWindow : Window
         _petProbe?.ShowNote(null);
         _paused = _controls.State.IsPausedAt(DateTimeOffset.UtcNow);
         _quiet = IsQuiet();
-        if (_paused || _quiet) { StopLive(); StopScene(); Interrupt(); }
+        if (_paused || _quiet) { _musicStop?.Cancel(); StopLive(); StopScene(); Interrupt(); }
         if (_paused) _schedule.Focus(null);
         Later.Visibility = Visibility.Collapsed;
         UpdateActions();
@@ -260,7 +285,7 @@ public partial class MainWindow : Window
             DateTime.Now.Hour switch { < 6 => "夜深了，慢慢来", < 12 => "早安，今天也一起吧", < 18 => "下午好，我在这里", _ => "晚上好，辛苦啦" };
         ControlStatusText.Text = _paused
             ? $"桌宠已静止，{_controls.State.PausedUntil!.Value.ToLocalTime():HH:mm} 恢复。可提前结束暂停。"
-            : _quiet ? "停止自主动作，仍会回应你的心情。" : "拖动桌宠换位置，双击说话，右键切换动作。";
+            : _quiet ? "停止自主动作，仍会回应你的心情。" : "拖动桌宠换位置，底栏可直接输入或说话，右键点歌、共看与感知。";
         if (!_paused && _schedule.FocusRemaining != null)
         {
             Mode.Text = "●  专注陪伴";
@@ -271,13 +296,18 @@ public partial class MainWindow : Window
         Shortcut.Text = _globalHotKey?.Registered == true ? $"快捷键   {_globalHotKey.Gesture}" : "全局快捷键不可用";
         ResumeButton.Visibility = _paused ? Visibility.Visible : Visibility.Collapsed;
         ShowMode();
+        RestoreAutonomousCompanionIfAllowed();
     }
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         _closed = true;
+        StopCommonStory();
+        _commonStoryModelGate.Dispose();
         _timer.Stop();
+        _tasks?.Close();
         ShutdownCompanion();
+        _gomoku?.Close();
         _petProbe?.Close();
         _portrait?.Dispose();
         _globalHotKey?.Dispose();

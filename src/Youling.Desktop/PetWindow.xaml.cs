@@ -7,13 +7,18 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Youling.Application.Expressions;
+using Youling.Application.Life;
 using Youling.Desktop.Rendering;
 using Youling.Desktop.Integration;
 using Youling.Renderer.HitTesting;
 using Youling.Renderer.Rig;
 using WpfContextMenu = System.Windows.Controls.ContextMenu;
 using WpfMenuItem = System.Windows.Controls.MenuItem;
-using WpfSeparator = System.Windows.Controls.Separator;
+using WpfBrushes = System.Windows.Media.Brushes;
+using WpfColor = System.Windows.Media.Color;
+using WpfColorConverter = System.Windows.Media.ColorConverter;
+using WpfFontWeights = System.Windows.FontWeights;
+using WpfSolidColorBrush = System.Windows.Media.SolidColorBrush;
 
 namespace Youling.Desktop;
 
@@ -26,6 +31,8 @@ public partial class PetWindow : Window, ICompanionPetWindow
     private const int ExtendedStyleIndex = -20;
     private const long TransparentStyle = 0x00000020;
     private const double CursorPollIntervalMilliseconds = 50;
+    private const double PetWidth = 280;
+    private const double BubbleWidth = 272;
 
     private readonly AlphaHitRegion _hitRegion;
     private readonly DispatcherTimer _cursorTimer;
@@ -33,7 +40,24 @@ public partial class PetWindow : Window, ICompanionPetWindow
     private readonly SurfacePerformanceMonitor _performance;
     private readonly Stopwatch _clock = new();
     private readonly WpfContextMenu _menu;
-    private WpfMenuItem? _signatureAction;
+    private readonly WpfMenuItem _inputToggle = new() { Header = "显示输入栏", IsCheckable = true };
+    public bool MusicPlaying
+    {
+        get => _renderer.MusicPlaying;
+        set
+        {
+            _renderer.MusicPlaying = value;
+            if (!value && _renderer.PreviewAction == CompanionActionId.HeadphoneDance)
+            {
+                _renderer.PreviewAction = CompanionActionId.None;
+                _returnAt = 0;
+                _animationStartedAt = _clock.Elapsed.TotalSeconds;
+                _renderer.Apply(PetExpression.Neutral, PetMotionCue.Breathe, _reducedMotion);
+            }
+        }
+    }
+    private readonly WpfMenuItem _gestures = new() { Header = "互动" };
+    private double _returnAt;
     private readonly DispatcherTimer _frameTimer;
     private readonly TimeSpan? _autoCloseAfter;
     private nint _windowHandle;
@@ -41,6 +65,9 @@ public partial class PetWindow : Window, ICompanionPetWindow
     private bool _reducedMotion;
     private double _animationStartedAt;
     private SpiritAsset? _spirit;
+    private bool _bubbleVisible;
+    private bool _bubbleOnLeft;
+    private double _noteExpiresAt;
 
     public PetWindow(
         int targetFps = 30,
@@ -61,7 +88,7 @@ public partial class PetWindow : Window, ICompanionPetWindow
             .AsTask()
             .GetAwaiter()
             .GetResult();
-        _renderer = new SkiaPetRenderer(manifest, width: 220, height: 220);
+        _renderer = new SkiaPetRenderer(manifest, width: 360, height: 360);
         SurfaceImage.Source = _renderer.Surface;
 
         _performance = new SurfacePerformanceMonitor(targetFps);
@@ -86,23 +113,138 @@ public partial class PetWindow : Window, ICompanionPetWindow
         Closed += PetWindow_Closed;
     }
 
+    public Func<PetCommand?>? ActiveMode { get; set; }
+    public Func<bool>? CommonStoryActive { get; set; }
+    public long MenuTarget { get; private set; }
+    internal WpfContextMenu CompanionMenu => _menu;
+    internal CompanionActionId ActivePreviewAction => _renderer.PreviewAction;
     public string? LastMetricsPath { get; private set; }
 
     public event Action? TalkRequested;
+    public event Action<string>? MessageSubmitted;
+    public event Action<PetCommand>? CommandRequested;
+    public event Action<CompanionActionPreset>? ActionRequested;
+    public event Action<bool>? InputVisibilityChanged;
+    public void ShowScene(string status)
+    {
+        SceneLabel.Text = status;
+        SceneBadge.Visibility = status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     public void ShowNote(string? note)
     {
-        NoteText.Text = note;
-        Note.Visibility = note == null ? Visibility.Collapsed : Visibility.Visible;
+        if (note == null)
+        {
+            NoteText.Text = "";
+            NoteKickerRow.Visibility = Visibility.Collapsed;
+            _noteExpiresAt = 0;
+            CollapseBubble();
+            return;
+        }
+        PresentNote(note, null, null, null, 0);
+    }
+
+    private void PresentNote(
+        string text,
+        string? kicker,
+        string? glyph,
+        string? accent,
+        double visibleSeconds)
+    {
+        if (!_bubbleVisible) ExpandBubble();
+        NoteText.Text = text;
+        NoteKickerRow.Visibility = kicker == null ? Visibility.Collapsed : Visibility.Visible;
+        if (kicker != null)
+        {
+            NoteKicker.Text = kicker;
+            NoteGlyph.Text = glyph ?? "鲸";
+            NoteBadge.Background = new WpfSolidColorBrush(
+                (WpfColor)WpfColorConverter.ConvertFromString(accent ?? "#67B6B1"));
+        }
+        _noteExpiresAt = visibleSeconds > 0 ? _clock.Elapsed.TotalSeconds + visibleSeconds : 0;
+        Note.Visibility = Visibility.Visible;
+    }
+    public void SetInput(string text) => PetInput.Text = text ?? "";
+    public void SetInputVisible(bool visible)
+    {
+        _inputToggle.IsChecked = visible;
+        InputBar.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        InputRow.Height = new GridLength(visible ? 62 : 0);
+        Height = visible ? 282 : 220;
+        if (visible && Top + Height > SystemParameters.WorkArea.Bottom)
+            Top = Math.Max(SystemParameters.WorkArea.Top, SystemParameters.WorkArea.Bottom - Height);
+    }
+
+    private void ExpandBubble()
+    {
+        var work = SystemParameters.WorkArea;
+        _bubbleOnLeft = double.IsNaN(Left) || Left >= work.Left + BubbleWidth + 8;
+        _bubbleVisible = true;
+        if (_bubbleOnLeft)
+        {
+            Left -= BubbleWidth;
+            LeadColumn.Width = new GridLength(BubbleWidth);
+            TrailColumn.Width = new GridLength(PetWidth);
+            System.Windows.Controls.Grid.SetColumn(Note, 0);
+            System.Windows.Controls.Grid.SetColumn(PetContent, 1);
+            System.Windows.Controls.Grid.SetColumn(InputBar, 1);
+        }
+        else
+        {
+            LeadColumn.Width = new GridLength(PetWidth);
+            TrailColumn.Width = new GridLength(BubbleWidth);
+            System.Windows.Controls.Grid.SetColumn(PetContent, 0);
+            System.Windows.Controls.Grid.SetColumn(InputBar, 0);
+            System.Windows.Controls.Grid.SetColumn(Note, 1);
+        }
+        Width = PetWidth + BubbleWidth;
+    }
+
+    private void CollapseBubble()
+    {
+        if (!_bubbleVisible) return;
+        if (_bubbleOnLeft)
+        {
+            Left += BubbleWidth;
+        }
+        LeadColumn.Width = new GridLength(0);
+        TrailColumn.Width = new GridLength(PetWidth);
+        System.Windows.Controls.Grid.SetColumn(PetContent, 1);
+        System.Windows.Controls.Grid.SetColumn(InputBar, 1);
+        System.Windows.Controls.Grid.SetColumn(Note, 0);
+        Note.Visibility = Visibility.Collapsed;
+        _noteExpiresAt = 0;
+        Width = PetWidth;
+        _bubbleVisible = false;
     }
     public void SetSpirit(SpiritAsset? asset)
     {
         _spirit = asset;
         _renderer.SetSpirit(asset);
-        var action = ArchetypeCatalog.ActionFor(asset?.ArchetypeId);
-        if (_signatureAction != null)
+        _gestures.Items.Clear();
+        _gestures.Icon = asset?.ArchetypeId == "tide"
+            ? new System.Windows.Controls.Image { Width = 26, Height = 26, Margin = new Thickness(-5, -3, 0, -3),
+                Source = SkiaPetRenderer.Thumbnail(CompanionActionId.LanternGreeting) }
+            : "\uE899";
+        if (asset?.ArchetypeId == "tide")
         {
-            _signatureAction.Header = action?.Name ?? "专属动作";
-            _signatureAction.Visibility = action == null ? Visibility.Collapsed : Visibility.Visible;
+            _gestures.Header = "鲸鲸的小剧场";
+            _gestures.ToolTip = "十个小动作，点开就能看鲸鲸演给你。";
+            foreach (var preset in CompanionActionPresets.All) AddWhalePreview(preset);
+        }
+        else if (asset?.ArchetypeId == "fish")
+        {
+            _gestures.Header = "鱼宝的浅水湾";
+            AddPreview("跃出水面", PetExpression.Happy, PetMotionCue.Play);
+            AddPreview("吐一串泡泡", PetExpression.Curious, PetMotionCue.Observe);
+            AddPreview("潜入浅水", PetExpression.Caring, PetMotionCue.Rest);
+        }
+        else
+        {
+            _gestures.Header = "互动";
+            if (ArchetypeCatalog.ActionFor(asset?.ArchetypeId) is { } action)
+                AddPreview(action.Name, action.Expression, action.Motion);
+            AddPreview("打个招呼", PetExpression.Happy, PetMotionCue.Play);
         }
     }
     public void SetCoat(int coat) => _renderer.Coat = coat;
@@ -120,6 +262,10 @@ public partial class PetWindow : Window, ICompanionPetWindow
 
     public void React(PetExpression face, PetMotionCue motion, bool freeze)
     {
+        if (_noteExpiresAt > 0) ShowNote(null);
+        _returnAt = 0;
+        _renderer.PreviewDance = false;
+        _renderer.PreviewAction = CompanionActionId.None;
         _renderer.SetSpeaking(false);
         _renderer.Apply(face, motion, _reducedMotion);
         _animationStartedAt = _clock.Elapsed.TotalSeconds;
@@ -127,44 +273,13 @@ public partial class PetWindow : Window, ICompanionPetWindow
         _frozen = freeze;
         if (freeze) _frameTimer.Stop();
         else _frameTimer.Start();
-        foreach (var item in _menu.Items.OfType<WpfMenuItem>().Take(6))
-            item.IsEnabled = !freeze;
+        _gestures.IsEnabled = !freeze;
     }
 
     private WpfContextMenu BuildMenu()
     {
         var menu = new WpfContextMenu();
-
-        _signatureAction = new WpfMenuItem { Header = "专属动作" };
-        _signatureAction.Click += (_, _) =>
-        {
-            if (ArchetypeCatalog.ActionFor(_spirit?.ArchetypeId) is not { } action) return;
-            _renderer.SetSpeaking(false);
-            _renderer.Apply(action.Expression, action.Motion, _reducedMotion);
-            _animationStartedAt = _clock.Elapsed.TotalSeconds;
-            _frozen = false;
-            _frameTimer.Start();
-        };
-        menu.Items.Add(_signatureAction);
-        AddPreview(menu, "待机", PetExpression.Neutral, PetMotionCue.Breathe);
-        AddPreview(menu, "观察", PetExpression.Curious, PetMotionCue.Observe);
-        AddPreview(menu, "开心玩耍", PetExpression.Happy, PetMotionCue.Play);
-        AddPreview(menu, "困倦", PetExpression.Sleepy, PetMotionCue.Rest);
-        AddPreview(menu, "认真", PetExpression.Serious, PetMotionCue.SeriousSit);
-        var talk = new WpfMenuItem { Header = "说话 · DeepSeek 转写" };
-        talk.Click += (_, _) => TalkRequested?.Invoke();
-        menu.Items.Add(talk);
-        menu.Items.Add(new WpfSeparator());
-
-        var stayOnTop = new WpfMenuItem
-        {
-            Header = "保持置顶",
-            IsCheckable = true,
-            IsChecked = true
-        };
-        stayOnTop.Click += (_, _) => Topmost = stayOnTop.IsChecked;
-        menu.Items.Add(stayOnTop);
-
+        _inputToggle.Click += (_, _) => ChangeInputVisibility(_inputToggle.IsChecked);
         var reduceMotion = new WpfMenuItem
         {
             Header = "减少动态效果",
@@ -174,31 +289,90 @@ public partial class PetWindow : Window, ICompanionPetWindow
         reduceMotion.Click += (_, _) =>
         {
             _reducedMotion = reduceMotion.IsChecked;
+            _renderer.Apply(PetExpression.Neutral, PetMotionCue.Breathe, _reducedMotion);
+            _renderer.PreviewDance = false;
+            _renderer.PreviewAction = CompanionActionId.None;
             _animationStartedAt = _clock.Elapsed.TotalSeconds;
         };
-        menu.Items.Add(reduceMotion);
-
-        var close = new WpfMenuItem { Header = "收起伙伴" };
-        close.Click += (_, _) => Close();
-        menu.Items.Add(close);
+        PetCommands.Build(this, menu, _gestures, _inputToggle,
+            command => CommandRequested?.Invoke(command), () => ActiveMode?.Invoke(), () => TalkRequested?.Invoke(),
+            reduceMotion, () => CommonStoryActive?.Invoke() == true);
         return menu;
     }
 
-    private void AddPreview(
-        WpfContextMenu menu,
-        string header,
-        PetExpression expression,
-        PetMotionCue motion,
-        bool speaking = false)
+    private void AddPreview(string header, PetExpression expression, PetMotionCue motion, bool dance = false)
     {
-        var item = new WpfMenuItem { Header = header };
+        var item = new WpfMenuItem { Header = header, Style = (Style)FindResource("SeaActionItemStyle") };
         item.Click += (_, _) =>
         {
-            _renderer.SetSpeaking(speaking);
+            if (_frozen) return;
+            _renderer.PreviewDance = dance && !_reducedMotion;
             _renderer.Apply(expression, motion, _reducedMotion);
             _animationStartedAt = _clock.Elapsed.TotalSeconds;
+            _returnAt = _animationStartedAt + (dance ? 7.68 : 4.5);
         };
-        menu.Items.Add(item);
+        _gestures.Items.Add(item);
+    }
+
+    private void AddWhalePreview(CompanionActionPreset preset)
+    {
+        var card = new System.Windows.Controls.Grid { Width = 286 };
+        card.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = GridLength.Auto });
+        card.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition());
+        var badge = new System.Windows.Controls.Border
+        {
+            Width = 42, Height = 42, Margin = new Thickness(0, 0, 10, 0),
+            CornerRadius = new CornerRadius(12),
+            Background = new WpfSolidColorBrush(WpfColor.FromRgb(238, 248, 251)),
+            Child = new System.Windows.Controls.Image { Source = SkiaPetRenderer.Thumbnail(preset.Id) }
+        };
+        card.Children.Add(badge);
+        var words = new System.Windows.Controls.StackPanel
+        {
+            VerticalAlignment = System.Windows.VerticalAlignment.Center
+        };
+        words.Children.Add(new System.Windows.Controls.TextBlock
+        {
+            Text = preset.Title,
+            Foreground = new WpfSolidColorBrush(WpfColor.FromRgb(35, 70, 83)),
+            FontSize = 13,
+            FontWeight = WpfFontWeights.SemiBold
+        });
+        words.Children.Add(new System.Windows.Controls.TextBlock
+        {
+            Text = preset.Tagline,
+            Foreground = new WpfSolidColorBrush(WpfColor.FromRgb(103, 128, 132)),
+            FontSize = 10.5,
+            Margin = new Thickness(0, 2, 0, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        System.Windows.Controls.Grid.SetColumn(words, 1);
+        card.Children.Add(words);
+
+        var item = new WpfMenuItem
+        {
+            Header = card,
+            Style = (Style)FindResource("SeaActionItemStyle"),
+            ToolTip = preset.Tagline
+        };
+        item.Click += (_, _) =>
+        {
+            PlayAction(preset);
+            ActionRequested?.Invoke(preset);
+        };
+        _gestures.Items.Add(item);
+    }
+
+    public void PlayAction(CompanionActionPreset preset, string? message = null)
+    {
+        if (_frozen) return;
+        _renderer.PreviewDance = false;
+        _renderer.PreviewAction = preset.Id;
+        _renderer.Apply(preset.Expression, preset.Motion, _reducedMotion);
+        _animationStartedAt = _clock.Elapsed.TotalSeconds;
+        _returnAt = _animationStartedAt + preset.DurationSeconds;
+        PresentNote(message ?? preset.Tagline, preset.Title, preset.Glyph, preset.Accent,
+            preset.DurationSeconds + 1.2);
     }
 
     private void PetWindow_SourceInitialized(object? sender, EventArgs e)
@@ -231,6 +405,21 @@ public partial class PetWindow : Window, ICompanionPetWindow
         }
 
         var now = _clock.Elapsed.TotalSeconds;
+        if (_noteExpiresAt > 0 && now >= _noteExpiresAt)
+        {
+            NoteText.Text = "";
+            NoteKickerRow.Visibility = Visibility.Collapsed;
+            _noteExpiresAt = 0;
+            CollapseBubble();
+        }
+        if (_returnAt > 0 && now >= _returnAt)
+        {
+            _returnAt = 0;
+            _renderer.PreviewDance = false;
+            _renderer.PreviewAction = CompanionActionId.None;
+            _renderer.Apply(PetExpression.Neutral, PetMotionCue.Breathe, _reducedMotion);
+            _animationStartedAt = now;
+        }
         var renderStart = Stopwatch.GetTimestamp();
         _renderer.Render((float)(now - _animationStartedAt));
         var renderMilliseconds = Stopwatch.GetElapsedTime(renderStart).TotalMilliseconds;
@@ -245,20 +434,58 @@ public partial class PetWindow : Window, ICompanionPetWindow
             return;
         }
 
-        var insideBounds = cursor.X >= bounds.Left &&
-                          cursor.X < bounds.Right &&
-                          cursor.Y >= bounds.Top &&
-                          cursor.Y < bounds.Bottom;
-
-        if (!insideBounds)
+        var petOffset = _bubbleVisible && _bubbleOnLeft ? BubbleWidth : 0d;
+        var local = PointFromScreen(new System.Windows.Point(cursor.X, cursor.Y));
+        var overPet = local.X >= petOffset + 30 && local.X < petOffset + 250 && local.Y >= 0 && local.Y < 220 &&
+            _hitRegion.IsHit((local.X - petOffset - 30) / 220d, local.Y / 220d);
+        var overInput = local.X >= petOffset + 8 && local.X < petOffset + PetWidth - 8 &&
+            local.Y >= 220 && local.Y < ActualHeight;
+        if (!overPet && !overInput)
         {
             SetClickThrough(enabled: true);
             return;
         }
+        SetClickThrough(false);
+    }
 
-        var normalizedX = (cursor.X - bounds.Left) / (double)(bounds.Right - bounds.Left);
-        var normalizedY = (cursor.Y - bounds.Top) / (double)(bounds.Bottom - bounds.Top);
-        SetClickThrough(!_hitRegion.IsHit(normalizedX, normalizedY));
+    private void PetTalk_Click(object sender, RoutedEventArgs e) => TalkRequested?.Invoke();
+
+    private void CollapseInput_Click(object sender, RoutedEventArgs e) => ChangeInputVisibility(false);
+
+    private void ChangeInputVisibility(bool visible)
+    {
+        SetInputVisible(visible);
+        InputVisibilityChanged?.Invoke(visible);
+    }
+
+    private void PetSend_Click(object sender, RoutedEventArgs e) => SubmitPetInput();
+
+    private void PetInput_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        SubmitPetInput();
+    }
+
+    private void SubmitPetInput()
+    {
+        var text = PetInput.Text.Trim();
+        if (text.Length == 0)
+        {
+            PetInput.Focus();
+            return;
+        }
+        PetInput.Clear();
+        MessageSubmitted?.Invoke(text);
+    }
+
+    private void PetInput_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
+        InputHint.Visibility = PetInput.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    private void PetInput_Click(object sender, MouseButtonEventArgs e)
+    {
+        Activate();
+        PetInput.Focus();
     }
 
     private void SetClickThrough(bool enabled)
@@ -289,6 +516,7 @@ public partial class PetWindow : Window, ICompanionPetWindow
 
     private void Surface_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
+        MenuTarget = Youling.Infrastructure.Windows.UiAutomation.WindowsForegroundWindowAccessor.GetForegroundWindowHandle().ToInt64();
         _menu.PlacementTarget = SurfaceImage;
         _menu.IsOpen = true;
         e.Handled = true;

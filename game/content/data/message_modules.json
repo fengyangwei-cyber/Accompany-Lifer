@@ -1,0 +1,86 @@
+{
+  "modules": [
+    {
+      "id": "cancel_pickup",
+      "index": "①",
+      "text": "今天我不去南站接你了。",
+      "meaning": "取消接站"
+    },
+    {
+      "id": "injury_reason",
+      "index": "②",
+      "text": "腿不太方便，医生让少走路。",
+      "meaning": "伤情原因"
+    },
+    {
+      "id": "recheck",
+      "index": "③",
+      "text": "下午四点复查，你陪我去。",
+      "meaning": "复查安排、需要女儿"
+    },
+    {
+      "id": "soup",
+      "index": "④",
+      "text": "锅里有汤，到家先喝一碗。",
+      "meaning": "父亲式关心"
+    },
+    {
+      "id": "phone_call",
+      "index": "⑤",
+      "text": "到了给我打个电话。",
+      "meaning": "保持连接"
+    },
+    {
+      "id": "showing_weakness",
+      "index": "⑥",
+      "text": "不是生你的气，是怕再摔了让你担心。",
+      "meaning": "示弱、消除“嫌弃”误解"
+    },
+    {
+      "id": "invite_shop",
+      "index": "⑦",
+      "text": "要不你到站先来修伞店一趟？",
+      "meaning": "发出相见邀请（导向 C）"
+    }
+  ],
+  "default_combo": ["cancel_pickup", "soup", "phone_call"],
+  "default_reply": "（小满没有立刻回复。）",
+  "replies": [
+    {
+      "combo": ["cancel_pickup", "soup", "phone_call"],
+      "label": "默认组合 ①+④+⑤",
+      "reply": "好。你坐着等，别一直站在窗边。",
+      "note": "默契、克制、留有余地；为 C 线邀请铺垫。"
+    },
+    {
+      "combo": ["cancel_pickup"],
+      "label": "只发 ①",
+      "reply": "？／行，知道了。",
+      "note": "父亲盯着屏幕等不到下文，容易落入 B1 误解。"
+    },
+    {
+      "combo": ["cancel_pickup", "injury_reason", "recheck"],
+      "label": "①+②+③（说清伤情与复查）",
+      "reply": "早说啊。我十二点四十到，直接回家，下午陪你去医院。你别乱动。",
+      "note": "误解显著降低，适合 B 线较好变体或 C 线前置。"
+    },
+    {
+      "combo": ["cancel_pickup", "showing_weakness"],
+      "label": "①+⑥（父亲示弱）",
+      "reply": "……我不是生你气。你乖乖在家，我很快到，有话见面说。",
+      "note": "女儿软化，rapport_C 上升。"
+    },
+    {
+      "combo": ["invite_shop"],
+      "label": "含 ⑦ 但后续未促成相见",
+      "reply": "去修伞店干嘛？伞怎么了？",
+      "note": "邀请悬置，若不解释会成为新的误会点，主持人需在结局二档案中标注。"
+    },
+    {
+      "combo": ["polite_distant"],
+      "label": "过于客气生疏（B2 专用）",
+      "reply": "你怎么了？哪儿不舒服？等着，我马上到家！",
+      "note": "女儿被“身体不适”吓到，赶回家后发现是被劝住，急与委屈叠加，强化 B2。"
+    }
+  ]
+}

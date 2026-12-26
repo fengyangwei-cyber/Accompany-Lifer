@@ -21,7 +21,8 @@ public sealed class IsolatedUiAutomationProbeClient : IUiAutomationProbeClient
             ?? throw new ArgumentNullException(nameof(launchOptions));
         _processFactory = processFactory ?? new WindowsUiAutomationWorkerProcessFactory();
         _requestIdFactory = requestIdFactory ?? Guid.NewGuid;
-        _timeout = timeout ?? TimeSpan.FromSeconds(2);
+        // 每个请求都会启动一次隔离工作进程；冷启动高峰时 2 秒容易把普通应用误判成检查超时。
+        _timeout = timeout ?? TimeSpan.FromSeconds(3);
         if (_timeout <= TimeSpan.Zero || _timeout > TimeSpan.FromSeconds(15))
         {
             throw new ArgumentOutOfRangeException(nameof(timeout));

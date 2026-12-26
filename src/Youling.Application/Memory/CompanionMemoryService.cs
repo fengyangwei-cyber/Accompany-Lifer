@@ -1,6 +1,7 @@
 using System.Text;
 using Youling.Application.Abstractions;
 using Youling.Application.Expressions;
+using Youling.Application.Life;
 using Youling.Domain.Memory;
 
 namespace Youling.Application.Memory;
@@ -95,6 +96,77 @@ public sealed class CompanionMemoryService
         var memory = new MemoryRecord(Guid.NewGuid(), petId, kind, NaturalTitle(note), note,
             MemorySourceKind.ConversationInteraction, "conversation", now, null, false,
             MemorySensitivity.Ordinary);
+        await _store.AddMemoryAsync(memory, cancellationToken).ConfigureAwait(false);
+        return memory;
+    }
+
+    public async ValueTask<MemoryRecord?> RememberObservedActivityAsync(
+        Guid petId,
+        string sceneLabel,
+        string summary,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default)
+    {
+        if (petId == Guid.Empty) throw new ArgumentException("Pet id is required.", nameof(petId));
+        var clean = ConversationContextManager.CompactWhitespace(summary);
+        if (clean.Length < 3 || clean.Length > CompanionActivityMemory.MaximumSummaryCharacters ||
+            ConversationContextManager.IsSensitive(clean) ||
+            clean.Contains("password", StringComparison.OrdinalIgnoreCase) ||
+            clean.Contains("token", StringComparison.OrdinalIgnoreCase) ||
+            clean.Contains("secret", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var existing = await _store.ListMemoriesAsync(petId, includeMentionDisabled: true, cancellationToken)
+            .ConfigureAwait(false);
+        var compact = Compact(clean);
+        if (existing.FirstOrDefault(memory => memory.SourceKind == MemorySourceKind.CompanionObservation &&
+            memory.CreatedAt > now.AddMinutes(-12) && Compact(memory.Content) == compact) is { } duplicate)
+            return duplicate;
+        if (existing.FirstOrDefault(memory => memory.SourceKind == MemorySourceKind.CompanionObservation &&
+            memory.CreatedAt > now.AddMinutes(-15) &&
+            memory.Title.StartsWith(sceneLabel.Trim(), StringComparison.Ordinal)) is { } recentScene)
+            return recentScene;
+
+        var label = string.IsNullOrWhiteSpace(sceneLabel) ? "陪你时看到" : sceneLabel.Trim();
+        var title = label.Length + 1 + NaturalTitle(clean).Length <= 32
+            ? label + " · " + NaturalTitle(clean)
+            : label;
+        var memory = new MemoryRecord(
+            Guid.NewGuid(), petId, MemoryKind.SharedEvent, title, clean,
+            MemorySourceKind.CompanionObservation, "autonomous-screen",
+            now, now.AddHours(24), false, MemorySensitivity.Ordinary);
+        await _store.AddMemoryAsync(memory, cancellationToken).ConfigureAwait(false);
+        return memory;
+    }
+
+    /// <summary>
+    /// Saves a concrete moment the user and companion spent together. This is
+    /// deliberately separate from preference extraction: a game, a theatre
+    /// performance or an ordinary chat is worth remembering even when it says
+    /// nothing about the user's identity or preferences.
+    /// </summary>
+    public async ValueTask<MemoryRecord> RememberSharedExperienceAsync(
+        Guid petId,
+        string title,
+        string content,
+        string? sourceReference,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default)
+    {
+        if (petId == Guid.Empty) throw new ArgumentException("Pet id is required.", nameof(petId));
+        var cleanTitle = ConversationContextManager.CompactWhitespace(title);
+        var cleanContent = ConversationContextManager.CompactWhitespace(content);
+        if (cleanTitle.Length == 0) cleanTitle = "和鲸鲸的互动";
+        if (cleanTitle.Length > 40) cleanTitle = cleanTitle[..40];
+        if (cleanContent.Length == 0) cleanContent = "我们一起待了一会儿。";
+        if (ConversationContextManager.ContainsSensitiveContent(cleanContent) ||
+            cleanContent.Contains("password", StringComparison.OrdinalIgnoreCase) ||
+            cleanContent.Contains("token", StringComparison.OrdinalIgnoreCase))
+            cleanContent = "一次涉及隐私或凭据的交流，具体内容没有写入记忆。";
+        if (cleanContent.Length > 360) cleanContent = cleanContent[..360] + "…";
+        ValidateMemory(petId, cleanTitle, cleanContent, null, now);
+        var memory = new MemoryRecord(Guid.NewGuid(), petId, MemoryKind.SharedEvent,
+            cleanTitle, cleanContent, MemorySourceKind.SharedActivity,
+            NormalizeOptional(sourceReference), now, null, false, MemorySensitivity.Ordinary);
         await _store.AddMemoryAsync(memory, cancellationToken).ConfigureAwait(false);
         return memory;
     }
@@ -277,9 +349,13 @@ public sealed class CompanionMemoryService
                 builder.AppendLine().AppendLine();
             }
 
-            builder.Append("- ").Append(memory.SourceKind == MemorySourceKind.ConversationInteraction
-                ? "听你说过："
-                : "你曾想让我记得：").Append(memory.Content);
+            builder.Append("- ").Append(memory.SourceKind switch
+            {
+                MemorySourceKind.ConversationInteraction => "听你说过：",
+                MemorySourceKind.CompanionObservation => "陪你时看到：",
+                MemorySourceKind.SharedActivity => "我们一起经历过：",
+                _ => "你曾想让我记得："
+            }).Append(memory.Content);
         }
 
         return builder.ToString();

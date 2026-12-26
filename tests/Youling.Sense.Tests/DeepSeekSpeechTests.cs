@@ -11,6 +11,7 @@ namespace Youling.Sense.Tests;
 public class DeepSeekSpeechTests
 {
     private static readonly CloudPreferences Allowed = new(true, 20, 200, AllowSpeech: true);
+    private int _attempts;
 
     [Fact]
     public async Task AsrUsesOfficialRoute_Authentication_AndWaveUpload()
@@ -84,6 +85,20 @@ public class DeepSeekSpeechTests
     }
 
     [Fact]
+    public async Task PartialCaptionsDoNotConsumeTheFinalRequestReservation()
+    {
+        var handler = new Stub(_ => Task.FromResult(Json(HttpStatusCode.OK, """{"text":"收到"}""")));
+        var usage = Usage();
+        using var client = new DeepSeekSpeechClient(handler,
+            () => (new CloudPreferences(true, 1, 10, AllowSpeech: true), "key"), usage);
+        Assert.Equal("收到", await client.RecognizeAsync(new byte[9_600], default, reserveUsage: false));
+        Assert.Equal(0, new CloudUsageLedger(usage).Read(DateTime.Now).Today);
+        Assert.Equal("收到", await client.RecognizeAsync(new byte[9_600], default));
+        Assert.Equal(1, new CloudUsageLedger(usage).Read(DateTime.Now).Today);
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Fact]
     public async Task TruncatedWave_IsRejectedBeforePlayback()
     {
         var handler = new Stub(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -104,6 +119,19 @@ public class DeepSeekSpeechTests
         var ex = await Assert.ThrowsAsync<DeepSeekSpeechException>(() =>
             client.RecognizeAsync(new byte[9_600], default));
         Assert.Equal("auth", ex.Code);
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
+    public async Task TransientAsrOverload_RetriesOneRecordedPhrase()
+    {
+        var handler = new Stub(_ => Task.FromResult(++_attempts == 1
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            : Json(HttpStatusCode.OK, """{"text":"这次听清了"}""")));
+        using var client = new DeepSeekSpeechClient(handler, () => (Allowed, "key"), Usage());
+
+        Assert.Equal("这次听清了", await client.RecognizeAsync(new byte[9_600], default));
+        Assert.Equal(2, handler.Calls);
     }
 
     [Theory]

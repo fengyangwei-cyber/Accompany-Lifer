@@ -19,7 +19,9 @@ public enum MemorySourceKind
     UserApprovedProposal,
     ExplicitCareAction,
     UserApprovedEvent,
-    ConversationInteraction
+    ConversationInteraction,
+    CompanionObservation,
+    SharedActivity
 }
 
 public enum MemorySensitivity

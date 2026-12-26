@@ -1,0 +1,462 @@
+{
+  "id": "scene_03_investigation_a",
+  "title": "方向 A：进入旧伞的童年记忆",
+  "entry": "scene_03_investigation_a.entry_branch",
+  "meta": {
+    "time": "周六上午",
+    "location": "旧伞的记忆（十五年前・小学门口 → 深夜楼道）",
+    "lighting": "冷蓝偏旧，像褪色照片；A-3 楼道为昏黄声控灯",
+    "audio": "十五年前的小学放学人声、蝉鸣与骤雨；A-3 声控灯电流、铁丝与校正伞骨的细微金属声",
+    "screen": "memory",
+    "layer": "mind"
+  },
+  "nodes": [
+    {
+      "id": "scene_03_investigation_a.entry_branch",
+      "type": "branch",
+      "cases": [
+        {
+          "when": {
+            "choice_made": "scene_03_investigation_a.return_hub:return"
+          },
+          "next": "scene_03_investigation_a.recap"
+        }
+      ],
+      "next": "scene_03_investigation_a.open"
+    },
+    {
+      "id": "scene_03_investigation_a.open",
+      "background": "workbench",
+      "type": "narration",
+      "variant": "stage",
+      "text": "主理人将旧伞握在手中，靠上椅背，闭上眼。",
+      "next": "scene_03_investigation_a.line_aqing_01"
+    },
+    {
+      "id": "scene_03_investigation_a.line_aqing_01",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "笃定",
+      "direction": "声音忽然变得很远，像从伞骨里传出来",
+      "text": "抓紧了。记忆里的雨，比现在大。",
+      "next": "scene_03_investigation_a.sfx_memory_rain_bell"
+    },
+    {
+      "id": "scene_03_investigation_a.sfx_memory_rain_bell",
+      "type": "audio",
+      "cue": "sfx_memory_rain_bell",
+      "text": "雨声骤然放大又拉远，混入十五年前的小学下课铃、孩子喧闹声、蝉鸣。",
+      "next": "scene_03_investigation_a.visual_school_gate"
+    },
+    {
+      "id": "scene_03_investigation_a.visual_school_gate",
+      "type": "visual",
+      "layer": "memory",
+      "effect": "memory_flash_cold_blue",
+      "text": "一阵风把雨吹到脸上。咦……怎么一点也不凉？",
+      "next": "scene_03_investigation_a.stage_a1_scene"
+    },
+    {
+      "id": "scene_03_investigation_a.stage_a1_scene",
+      "background": "school",
+      "type": "narration",
+      "variant": "stage",
+      "text": "十五年前，校门口。你低头，看见一只大手握着你的伞柄。伞沿下钻进一个背着书包的小姑娘，发梢擦过你的一根伞骨。",
+      "next": "scene_03_investigation_a.line_xiaoman_01"
+    },
+    {
+      "id": "scene_03_investigation_a.line_xiaoman_01",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "direction": "仰头，躲进伞下",
+      "text": "爸，你肩膀又湿了。",
+      "next": "scene_03_investigation_a.line_guoping_01"
+    },
+    {
+      "id": "scene_03_investigation_a.line_guoping_01",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "text": "没事，伞大。",
+      "next": "scene_03_investigation_a.stage_father_leans"
+    },
+    {
+      "id": "scene_03_investigation_a.stage_father_leans",
+      "type": "narration",
+      "variant": "stage",
+      "text": "他不动声色地把伞整个倾向女儿那边。伞沿的雨水成串落在他右肩上。",
+      "next": "scene_03_investigation_a.stage_aqing_imagination"
+    },
+    {
+      "id": "scene_03_investigation_a.stage_aqing_imagination",
+      "type": "narration",
+      "variant": "stage",
+      "text": "阿倾的想象又回到这一刻。它一遍遍试着改变伞的偏向，仿佛只要刚才偏得再准一点，后来的事就不会发生。",
+      "next": "scene_03_investigation_a.choice_a1_hub"
+    },
+    {
+      "id": "scene_03_investigation_a.choice_a1_hub",
+      "type": "choice",
+      "prompt": "阿倾忍不住想：如果当时……",
+      "hint": "试着改变阿倾想象中的伞面位置。这里不是真实历史，只会留下它反复想象过的结果。",
+      "layout": "grid",
+      "options": [
+        {
+          "id": "lean_xiaoman",
+          "text": "想象伞倾向小满",
+          "note": "小满完全遮住，林国平右肩湿透，雨水顺着袖子往下滴。",
+          "condition": {
+            "not": {
+              "choice_made": "scene_03_investigation_a.choice_a1_hub:lean_xiaoman"
+            }
+          },
+          "next": "scene_03_investigation_a.reaction_lean_xiaoman"
+        },
+        {
+          "id": "lean_guoping",
+          "text": "想象伞倾向林国平",
+          "note": "老林遮住了，小满半边身子淋在雨里，打了个喷嚏。",
+          "condition": {
+            "not": {
+              "choice_made": "scene_03_investigation_a.choice_a1_hub:lean_guoping"
+            }
+          },
+          "next": "scene_03_investigation_a.reaction_lean_guoping"
+        },
+        {
+          "id": "lean_middle",
+          "text": "想象伞撑在两人中间",
+          "note": "两人站得有一段距离，伞面不够大，谁都没有被完全遮住，两个人的肩膀各湿一半。",
+          "condition": {
+            "not": {
+              "choice_made": "scene_03_investigation_a.choice_a1_hub:lean_middle"
+            }
+          },
+          "effects": {
+            "cognition": "+1"
+          },
+          "next": "scene_03_investigation_a.reaction_lean_middle"
+        },
+        {
+          "id": "continue",
+          "text": "继续听下去",
+          "condition": {
+            "any_of": [
+              {
+                "choice_made": "scene_03_investigation_a.choice_a1_hub:lean_xiaoman"
+              },
+              {
+                "choice_made": "scene_03_investigation_a.choice_a1_hub:lean_guoping"
+              },
+              {
+                "choice_made": "scene_03_investigation_a.choice_a1_hub:lean_middle"
+              }
+            ]
+          },
+          "next": "scene_03_investigation_a.narration_no_perfect"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_investigation_a.reaction_lean_xiaoman",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "笃定",
+      "direction": "画外，轻声",
+      "text": "看见了吗？他总是这样。",
+      "next": "scene_03_investigation_a.choice_a1_hub"
+    },
+    {
+      "id": "scene_03_investigation_a.reaction_lean_guoping",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "direction": "缩脖子",
+      "text": "爸，伞歪啦！",
+      "next": "scene_03_investigation_a.choice_a1_hub"
+    },
+    {
+      "id": "scene_03_investigation_a.reaction_lean_middle",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇沉默",
+      "direction": "喃喃",
+      "text": "没用的……他们站得太远的时候，一把伞，怎么偏都不对。",
+      "next": "scene_03_investigation_a.choice_a1_hub"
+    },
+    {
+      "id": "scene_03_investigation_a.narration_no_perfect",
+      "type": "narration",
+      "variant": "system",
+      "text": "伞沿只差那么一点。要是他们再靠近一些呢？",
+      "next": "scene_03_investigation_a.stage_a2_gate"
+    },
+    {
+      "id": "scene_03_investigation_a.stage_a2_gate",
+      "type": "narration",
+      "variant": "stage",
+      "text": "校门口人渐少。小满忽然站住，认真地抬头。",
+      "next": "scene_03_investigation_a.line_xiaoman_02"
+    },
+    {
+      "id": "scene_03_investigation_a.line_xiaoman_02",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "text": "爸，你以后不用来接我了，我自己能回去。",
+      "next": "scene_03_investigation_a.line_guoping_02"
+    },
+    {
+      "id": "scene_03_investigation_a.line_guoping_02",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "direction": "顿了一下",
+      "text": "……好。",
+      "next": "scene_03_investigation_a.stage_xiaoman_silent"
+    },
+    {
+      "id": "scene_03_investigation_a.stage_xiaoman_silent",
+      "type": "narration",
+      "variant": "stage",
+      "text": "小满似乎没想到他答应得这么快，看了他一眼，没再说话，钻进伞下。",
+      "next": "scene_03_investigation_a.sfx_next_day_bell"
+    },
+    {
+      "id": "scene_03_investigation_a.sfx_next_day_bell",
+      "type": "audio",
+      "cue": "sfx_next_day_rain_bell",
+      "text": "雨声没停，下课铃却又响了一遍。",
+      "next": "scene_03_investigation_a.line_aqing_narrator"
+    },
+    {
+      "id": "scene_03_investigation_a.line_aqing_narrator",
+      "type": "narration",
+      "variant": "stage",
+      "text": "第二天，同一个路口。雨伞挤挤挨挨，最前头露出半截熟悉的藏青色。",
+      "next": "scene_03_investigation_a.stage_next_day_gate"
+    },
+    {
+      "id": "scene_03_investigation_a.stage_next_day_gate",
+      "type": "narration",
+      "variant": "stage",
+      "text": "校门口，林国平依旧举着那把藏青旧伞等在老位置。小满出来看见他，先是故意板起脸，走到跟前，终于没忍住笑，一头钻进伞下。",
+      "next": "scene_03_investigation_a.line_xiaoman_03"
+    },
+    {
+      "id": "scene_03_investigation_a.line_xiaoman_03",
+      "type": "dialogue",
+      "speaker": "林小满",
+      "text": "你不是说不来吗？",
+      "next": "scene_03_investigation_a.line_guoping_03"
+    },
+    {
+      "id": "scene_03_investigation_a.line_guoping_03",
+      "type": "dialogue",
+      "speaker": "林国平",
+      "direction": "把伞倾向她，语气平平",
+      "text": "我答应你自己走啊。你走你的，爸给你打伞。",
+      "next": "scene_03_investigation_a.stage_push_umbrella"
+    },
+    {
+      "id": "scene_03_investigation_a.stage_push_umbrella",
+      "type": "narration",
+      "variant": "stage",
+      "text": "小满没接话，只是伸手，努力把伞柄往父亲那边推。她太矮，推不动多少，伞反而晃了晃，雨水抖落两人一脸。父女俩都笑了。",
+      "next": "scene_03_investigation_a.clue_a1"
+    },
+    {
+      "id": "scene_03_investigation_a.clue_a1",
+      "type": "clue",
+      "clue_id": "clue_A1",
+      "title": "童年的“不用接”",
+      "description": "小满童年说“不用来接”，是逞强，也是心疼父亲湿肩；林国平的解码是“她能自己走，但我仍不能让她淋雨”。同一句话，从一开始就有两层意思。",
+      "effects": {
+        "add_clues": [
+          "clue_A1"
+        ]
+      },
+      "next": "scene_03_investigation_a.choice_a2_hidden"
+    },
+    {
+      "id": "scene_03_investigation_a.choice_a2_hidden",
+      "type": "choice",
+      "prompt": "选择 A-2：记忆深处似乎还有一段声音",
+      "hint": "下课铃已经远了。雨声里，还有一下、又一下很轻的金属响。",
+      "options": [
+        {
+          "id": "dive_deeper",
+          "text": "“再往深处看看。”",
+          "next": "scene_03_investigation_a.a3_open"
+        },
+        {
+          "id": "stop_here",
+          "text": "“先到这里。”",
+          "note": "直接退出记忆（隐藏线索缺失，第四场还原与结局三将少一块关键情感证据）",
+          "next": "scene_03_investigation_a.a4_open"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_investigation_a.a3_open",
+      "type": "visual",
+      "layer": "memory",
+      "effect": "hallway_night",
+      "text": "校门口的冷蓝褪去，转为老旧居民楼楼道的昏黄声控灯。深夜。",
+      "next": "scene_03_investigation_a.stage_a3_scene"
+    },
+    {
+      "id": "scene_03_investigation_a.stage_a3_scene",
+      "background": "corridor",
+      "type": "narration",
+      "variant": "stage",
+      "text": "楼道里，林国平把伞撑开，往左偏了偏。身旁空着，他却弯下腰，拿手比了个小满的个头。伞沿还差一点。他又坐回台阶上，拧松了那根铁丝。",
+      "next": "scene_03_investigation_a.sfx_hallway_metal"
+    },
+    {
+      "id": "scene_03_investigation_a.sfx_hallway_metal",
+      "type": "audio",
+      "cue": "sfx_hallway_light_metal",
+      "text": "灯灭了。他轻轻跺了跺脚。灯又亮起来，照见他指头上一道细细的血印。",
+      "next": "scene_03_investigation_a.line_aqing_a3_01"
+    },
+    {
+      "id": "scene_03_investigation_a.line_aqing_a3_01",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇",
+      "direction": "声音很轻，像怕惊动记忆里的人",
+      "text": "七次。他修了七次。我以前以为，他是舍不得我这把伞。",
+      "next": "scene_03_investigation_a.stage_a3_pause"
+    },
+    {
+      "id": "scene_03_investigation_a.stage_a3_pause",
+      "type": "narration",
+      "variant": "stage",
+      "text": "它停顿了很久。",
+      "next": "scene_03_investigation_a.line_aqing_a3_02"
+    },
+    {
+      "id": "scene_03_investigation_a.line_aqing_a3_02",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇沉默",
+      "text": "……他不是在留我。他是在练。练怎么把我撑到她那边。",
+      "next": "scene_03_investigation_a.clue_a2"
+    },
+    {
+      "id": "scene_03_investigation_a.clue_a2",
+      "type": "clue",
+      "clue_id": "clue_A2",
+      "title": "深夜练伞",
+      "description": "林国平七次修伞，不只是节俭，也在反复校准伞的位置，让小满站进去时不再挨淋。",
+      "effects": {
+        "add_clues": [
+          "clue_A2"
+        ]
+      },
+      "next": "scene_03_investigation_a.a4_open"
+    },
+    {
+      "id": "scene_03_investigation_a.a4_open",
+      "type": "audio",
+      "cue": "sfx_memory_rewind",
+      "text": "下课铃、人声、雨声一起倒带般退去。",
+      "next": "scene_03_investigation_a.visual_back_office"
+    },
+    {
+      "id": "scene_03_investigation_a.visual_back_office",
+      "type": "visual",
+      "layer": "reality",
+      "effect": "return_to_office",
+      "text": "主理人睁眼，仍在事务所工作台前，手里握着旧伞。",
+      "next": "scene_03_investigation_a.stage_a4_scene"
+    },
+    {
+      "id": "scene_03_investigation_a.stage_a4_scene",
+      "background": "workbench",
+      "type": "narration",
+      "variant": "stage",
+      "text": "阿倾抬手擦了擦眼角，却把湿漉漉的袖子贴在了脸上。",
+      "next": "scene_03_investigation_a.line_aqing_a4_01"
+    },
+    {
+      "id": "scene_03_investigation_a.line_aqing_a4_01",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "动摇",
+      "direction": "迅速恢复认真，下结论",
+      "text": "那就把我修得更稳。既然他一直在练，我更不能在最关键的时候歪。",
+      "next": "scene_03_investigation_a.line_steward_a4"
+    },
+    {
+      "id": "scene_03_investigation_a.line_steward_a4",
+      "type": "dialogue",
+      "speaker": "主理人",
+      "text": "你刚说，他是在练怎么把伞撑稳。……可光把你修直，好像不够。",
+      "next": "scene_03_investigation_a.line_aqing_a4_defend"
+    },
+    {
+      "id": "scene_03_investigation_a.line_aqing_a4_defend",
+      "type": "dialogue",
+      "speaker": "阿倾",
+      "emotion": "紧张辩解",
+      "text": "只要把我修直，他们就不用再争了。修好我，有什么不对？",
+      "next": "scene_03_investigation_a.choice_a3_response"
+    },
+    {
+      "id": "scene_03_investigation_a.choice_a3_response",
+      "type": "choice",
+      "prompt": "阿倾又把答案压回了“修直自己”",
+      "hint": "这一次，你要怎样回应它？",
+      "options": [
+        {
+          "id": "she_is_28",
+          "text": "“这回修直了，下回呢？”",
+          "effects": {
+            "cognition": "+1"
+          },
+          "next": "scene_03_investigation_a.return_hub"
+        },
+        {
+          "id": "maybe",
+          "text": "“先记住刚才那一幕。”",
+          "next": "scene_03_investigation_a.return_hub"
+        },
+        {
+          "id": "you_are_right",
+          "text": "“先把伞修稳。别的，等他们自己说。”",
+          "next": "scene_03_investigation_a.return_hub"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_investigation_a.return_hub",
+      "type": "choice",
+      "prompt": "A 线・伞中记忆结束",
+      "options": [
+        {
+          "id": "return",
+          "text": "回到事务所",
+          "note": "可继续选择 B / C，或在三线完成后进入第四场",
+          "next_scene": "scene_03_investigation"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_investigation_a.recap",
+      "type": "narration",
+      "variant": "system",
+      "text": "【已完成】A 线・伞中记忆已经调查完毕。相关线索已收录进线索册。",
+      "next": "scene_03_investigation_a.recap_return"
+    },
+    {
+      "id": "scene_03_investigation_a.recap_return",
+      "type": "choice",
+      "prompt": "A 线・已完成",
+      "options": [
+        {
+          "id": "return",
+          "text": "回到事务所",
+          "next_scene": "scene_03_investigation"
+        }
+      ]
+    }
+  ]
+}

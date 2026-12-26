@@ -237,6 +237,7 @@ public partial class MemoryJournalWindow : Window
     private static string SourceLabel(MemorySourceKind kind) => kind switch
     {
         MemorySourceKind.ConversationInteraction => "来自聊天",
+        MemorySourceKind.CompanionObservation => "自主陪伴时看到",
         MemorySourceKind.UserApprovedProposal => "你确认过的记忆",
         _ => "你随手记下的"
     };

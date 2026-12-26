@@ -1,0 +1,261 @@
+# 《万物告白事务所》资源清单
+# 规范：docs/02_design/04_资源清单与制作流程.md
+# 状态枚举：待做 / 占位 / 制作中 / 已接入 / 已验收
+# 授权枚举：CC0 / 可商用 / 自行制作 / AI生成-需确认比赛合规 / 需确认
+
+version: v0.1
+updated_at: "2026-12-26"
+
+assets:
+  - id: ASSET_001
+    type: 场景
+    name: 事务所夜景（现实层）
+    file: bg_office_night.webp
+    path: assets/images/bg/bg_office_night.webp
+    spec: 1920x1080 WebP（q82，源样张见 assets/samples/）
+    usage: 第一场 雨夜来客（scene_01_arrival）事务所主界面背景
+    status: 已接入
+    source: AI 生成（WorkBuddy ImageGen）
+    license: AI生成-需确认比赛合规
+    priority: P0
+    note: 已接入 SceneBackdrop 组件（reality 层）；已压缩为 WebP（3.4MB -> 321KB，scripts/optimize_assets.py）
+
+  - id: ASSET_002
+    type: 场景
+    name: 事务所夜景（心意层）
+    file: bg_office_night_mind.webp
+    path: assets/images/bg/bg_office_night_mind.webp
+    spec: 1920x1080 WebP（q82，源样张见 assets/samples/）
+    usage: 心意层切换（visual 节点 layer=mind）；与 ASSET_001 同构图
+    status: 已接入
+    source: AI 生成（ImageGen 图生图，基于 ASSET_001）
+    license: AI生成-需确认比赛合规
+    priority: P0
+    note: 已接入 SceneBackdrop（mind 层通用；记忆层已由 ASSET_007 承载、还原层已由 ASSET_008 承载）；同构图双层切换已验证
+
+  - id: ASSET_003
+    type: 立绘
+    name: 阿倾默认立绘
+    file: char_aqing_default.webp
+    path: assets/images/char/char_aqing_default.webp
+    spec: 1024x1536 透明 WebP（RGBA，AI matting 抠图，q96）
+    usage: 第一场/第二场对话；阿倾默认状态（右袖湿痕；体态微倾由 CSS rotate(-1.6deg) 呈现）
+    status: 已接入
+    source: AI 生成（ImageGen）+ AI 抠图（matting）
+    license: AI生成-需确认比赛合规
+    priority: P0
+    note: 已接入 CharacterSprite（B-02 修复后全案剧情界面显示，含 idle 摇摆动画与 emotion 差分切换）
+
+  - id: ASSET_004
+    type: 物品
+    name: 旧伞断骨态
+    file: obj_umbrella_broken.webp
+    path: assets/images/obj/obj_umbrella_broken.webp
+    spec: 1024x1536 透明 WebP（RGBA，AI matting 抠图，q96）
+    usage: 第二场 初次检查（scene_02_inspection）断骨发现；南站还原物品卡
+    status: 已接入
+    source: AI 生成（ImageGen）+ AI 抠图（matting）
+    license: AI生成-需确认比赛合规
+    priority: P0
+    note: 已接入 UmbrellaEvidence（工作台解锁 clue_04 后作为证物展示）
+
+  # ---- 场景背景（G-01 批量，2026-12-26 样张评审通过后制作）----
+
+  - id: ASSET_005
+    type: 场景
+    name: 工作台夜景
+    file: bg_workbench.webp
+    path: assets/images/bg/bg_workbench.webp
+    spec: 1920x1080 WebP（q82）
+    usage: 第二场 初次检查（scene_02_inspection）现实层背景
+    status: 已接入
+    source: AI 生成（ImageGen）+ normalize 裁切
+    license: AI生成-需确认比赛合规
+    priority: P0
+    note: SceneBackdrop 映射表 scene_02；冷白台灯与暖黄顶灯混合光
+
+  - id: ASSET_006
+    type: 场景
+    name: 林家客厅（雨夜）
+    file: bg_lin_home.webp
+    path: assets/images/bg/bg_lin_home.webp
+    spec: 1920x1080 WebP（q82）
+    usage: 第三场 B 线 林国平家（scene_03_investigation_b）背景
+    status: 已接入
+    source: AI 生成（ImageGen）+ normalize 裁切
+    license: AI生成-需确认比赛合规
+    priority: P1
+    note: 含挂钟、药瓶、复查单、门后折叠伞等剧本道具；样张评审通过
+
+  - id: ASSET_007
+    type: 场景
+    name: 学校门口（童年记忆）
+    file: bg_school_gate.webp
+    path: assets/images/bg/bg_school_gate.webp
+    spec: 1920x1080 WebP（q82）
+    usage: 第三场 A 线 童年记忆（scene_03_investigation_a）背景
+    status: 已接入
+    source: AI 生成（ImageGen）+ normalize 裁切
+    license: AI生成-需确认比赛合规
+    priority: P1
+    note: 旧照片褪色颗粒质感；A 线 memory 层双层共用
+
+  - id: ASSET_008
+    type: 场景
+    name: 南站出口（雨夜）
+    file: bg_station_exit.webp
+    path: assets/images/bg/bg_station_exit.webp
+    spec: 1920x1080 WebP（q82）
+    usage: 第四场 南站还原（scene_04_restore）背景
+    status: 已接入
+    source: AI 生成（ImageGen）+ normalize 裁切
+    license: AI生成-需确认比赛合规
+    priority: P1
+    note: 「3 号出口」指示牌中文正确；湿地面反光与行李箱轮痕贴合翻新地坪设定
+
+  - id: ASSET_009
+    type: 场景
+    name: 深夜楼道
+    file: bg_corridor.webp
+    path: assets/images/bg/bg_corridor.webp
+    spec: 1920x1080 WebP（q82）
+    usage: A 线深夜练伞记忆段（scene_03_investigation_a 内部切换）
+    status: 已接入
+    source: AI 生成（ImageGen）+ normalize 裁切
+    license: AI生成-需确认比赛合规
+    priority: P1
+    note: 已接入 SceneBackdrop 背景注册表（key=corridor）；A 线 stage_a3_scene 等段落通过节点 background 字段换景，返回工作台自动切回
+
+  - id: ASSET_010
+    type: 场景
+    name: 便利店（雨夜）
+    file: bg_konbini.webp
+    path: assets/images/bg/bg_konbini.webp
+    spec: 1920x1080 WebP（q82）
+    usage: C 线便利店线索 / 南站还原位置区演出
+    status: 制作中
+    source: AI 生成（ImageGen）+ normalize 裁切
+    license: AI生成-需确认比赛合规
+    priority: P1
+    note: 资源已制作；待数据侧演出接入点确定后接入
+
+  - id: ASSET_011
+    type: 场景
+    name: 档案页
+    file: bg_archive.webp
+    path: assets/images/bg/bg_archive.webp
+    spec: 1920x1080 WebP（q82）
+    usage: 结局图鉴与档案页（/archive）背景
+    status: 制作中
+    source: AI 生成（ImageGen）+ normalize 裁切
+    license: AI生成-需确认比赛合规
+    priority: P2
+    note: 资源已制作；待 ArchivePage 背景接入
+
+  # ---- 阿倾情绪差分（G-03 批量）----
+
+  - id: ASSET_012
+    type: 立绘
+    name: 阿倾・动摇沉默差分
+    file: char_aqing_shaken.webp
+    path: assets/images/char/char_aqing_shaken.webp
+    spec: 1024x1536 透明 WebP（RGBA，AI matting，q96）
+    usage: dialogue emotion=动摇/动摇沉默（全案 12 处）
+    status: 已接入
+    source: AI 生成（ImageGen 图生图，input_fidelity=high）+ AI 抠图
+    license: AI生成-需确认比赛合规
+    priority: P0
+    note: CharacterSprite emotion 映射；低头垂目、湿痕加深；样张评审通过
+
+  - id: ASSET_013
+    type: 立绘
+    name: 阿倾・紧张辩解差分
+    file: char_aqing_nervous.webp
+    path: assets/images/char/char_aqing_nervous.webp
+    spec: 1024x1536 透明 WebP（RGBA，AI matting，q96）
+    usage: dialogue emotion=紧张辩解（第一至三场阿倾辩解/恳求节点已标注）
+    status: 已接入
+    source: AI 生成（ImageGen 图生图）+ AI 抠图
+    license: AI生成-需确认比赛合规
+    priority: P1
+    note: 前倾抬手辩解、抠右袖口；已在 scene_01/02/03a/03b/03c 的辩解与恳求节点通过 emotion 字段触发
+
+  - id: ASSET_014
+    type: 立绘
+    name: 阿倾・站直又歪回去差分
+    file: char_aqing_straighten.webp
+    path: assets/images/char/char_aqing_straighten.webp
+    spec: 1024x1536 透明 WebP（RGBA，AI matting，q96）
+    usage: dialogue emotion=站直又歪回去（4 处）
+    status: 已接入
+    source: AI 生成（ImageGen 图生图）+ AI 抠图
+    license: AI生成-需确认比赛合规
+    priority: P0
+    note: 短暂站直强撑体态；CharacterSprite emotion 映射
+
+  - id: ASSET_015
+    type: 立绘
+    name: 阿倾・结局三差分
+    file: char_aqing_ending3.webp
+    path: assets/images/char/char_aqing_ending3.webp
+    spec: 1024x1536 透明 WebP（RGBA，AI matting，q96）
+    usage: 结局三《雨停以后》阿倾状态（预留，待结局演出标注）
+    status: 已接入
+    source: AI 生成（ImageGen 图生图）+ AI 抠图
+    license: AI生成-需确认比赛合规
+    priority: P1
+    note: 湿痕变淡未干透、释然神态、整体偏暖（规范「不允许彻底干透」已遵守）
+
+  # ---- 配角立绘（G-03 批量）----
+
+  - id: ASSET_016
+    type: 立绘
+    name: 林国平立绘
+    file: char_lin_guoping.webp
+    path: assets/images/char/char_lin_guoping.webp
+    spec: 1024x1536 透明 WebP（RGBA，AI matting，q96）
+    usage: B 线林家对话 / 第四场还原 / 第六场 B 线（GuestSprite 按 speaker 显示）
+    status: 已接入
+    source: AI 生成（ImageGen）+ AI 抠图
+    license: AI生成-需确认比赛合规
+    priority: P1
+    note: 已接入 GuestSprite（speaker=林国平时舞台左侧显示）；A 线童年段暂用同图，年轻差分待补
+
+  - id: ASSET_017
+    type: 立绘
+    name: 林小满立绘
+    file: char_lin_xiaoman.webp
+    path: assets/images/char/char_lin_xiaoman.webp
+    spec: 1024x1536 透明 WebP（RGBA，AI matting，q96）
+    usage: C 线电话 / 第四场还原记忆 / 第六场 C 线回复（GuestSprite 按 speaker 显示）
+    status: 已接入
+    source: AI 生成（ImageGen）+ AI 抠图
+    license: AI生成-需确认比赛合规
+    priority: P1
+    note: 二十八岁、疲惫防御带自责、拉行李箱；已接入 GuestSprite；童年版见 ASSET_019
+
+  - id: ASSET_018
+    type: 立绘
+    name: 站务员立绘
+    file: char_station_staff.webp
+    path: assets/images/char/char_station_staff.webp
+    spec: 1024x1536 透明 WebP（RGBA，AI matting，q96）
+    usage: 第四场站务员证词段（GuestSprite 按 speaker 显示）
+    status: 已接入
+    source: AI 生成（ImageGen）+ AI 抠图
+    license: AI生成-需确认比赛合规
+    priority: P2
+    note: 铁路制服+反光背心+对讲机；已接入 GuestSprite
+
+  - id: ASSET_019
+    type: 立绘
+    name: 林小满童年立绘（九岁）
+    file: char_lin_xiaoman_child.webp
+    path: assets/images/char/char_lin_xiaoman_child.webp
+    spec: 1024x1536 透明 WebP（RGBA，AI matting，q96）
+    usage: A 线童年记忆（scene_03_investigation_a）speaker=林小满 时显示
+    status: 已接入
+    source: AI 生成（ImageGen 图生图，基于成年小满保持画风）+ AI 抠图
+    license: AI生成-需确认比赛合规
+    priority: P1
+    note: 红领巾、大书包、无伞、平静表情、半边淋湿（用户定稿口径：立绘不持伞）

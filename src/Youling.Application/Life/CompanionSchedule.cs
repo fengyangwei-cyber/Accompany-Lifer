@@ -6,17 +6,23 @@ using Youling.Contracts.Sensing;
 
 namespace Youling.Application.Life;
 
-public sealed record CompanionMoment(PetExpression Face, PetMotionCue Motion, string? Message);
+public sealed record CompanionMoment(
+    PetExpression Face,
+    PetMotionCue Motion,
+    string? Message,
+    CompanionActionId Action = CompanionActionId.None,
+    CompanionGreetingKind? GreetingKind = null);
 
 public sealed class CompanionSchedule
 {
     private readonly IClock _clock;
     private readonly LifeRuntime _life = new();
     private readonly CompanionRuntime _runtime;
+    private readonly CompanionGreetingRotator _greetings = new();
     private DateTimeOffset _last;
     private DateTimeOffset _eligible;
+    private DateTimeOffset _lastDailyGreeting = DateTimeOffset.MinValue;
     private DateTimeOffset? _focusEnd;
-    private int _tip;
 
     public CompanionSchedule(IClock clock)
     {
@@ -63,7 +69,10 @@ public sealed class CompanionSchedule
         {
             if (now < end) return null;
             Focus(null);
-            return new(PetExpression.Caring, PetMotionCue.Settle, "这一轮专注结束了，起来伸个懒腰吧。");
+            var finished = _greetings.Next(CompanionGreetingKind.FocusComplete, now);
+            var action = CompanionActionRules.ForGreetingPreset(CompanionGreetingKind.FocusComplete);
+            return new(action.Expression, action.Motion, finished.Text, action.Id,
+                CompanionGreetingKind.FocusComplete);
         }
         if (intervalMinutes <= 0 || now < _eligible || !state.ActiveMotionEnabled) return null;
 
@@ -71,15 +80,31 @@ public sealed class CompanionSchedule
         _eligible = now.AddMinutes(2);
         if (tick.Expression is not { } expression || tick.Selected is null) return null;
         var kind = tick.Selected.Candidate.Kind;
-        string? message = kind switch
+        CompanionGreetingKind? greetingKind = kind switch
         {
-            PetIntentKind.Encourage when scene == SceneKind.SolvingAlgorithm => "先想一个最小的例子？需要提示时再叫我。",
-            PetIntentKind.SuggestRest => "陪我一起歇一小会儿吗？",
-            PetIntentKind.Play => _tip++ % 2 == 0 ? "我的耳朵动了一下，要不要碰个掌？" : "我给你留了个小小的伸懒腰时间。",
-            PetIntentKind.Approach => "我在旁边坐一会儿，你慢慢来。",
+            PetIntentKind.Encourage when scene == SceneKind.SolvingAlgorithm => CompanionGreetingKind.EncourageAlgorithm,
+            PetIntentKind.Encourage => CompanionGreetingKind.Encourage,
+            PetIntentKind.SuggestRest => CompanionGreetingKind.SuggestRest,
+            PetIntentKind.Play => CompanionGreetingKind.Play,
+            PetIntentKind.Approach => CompanionGreetingKind.Approach,
+            PetIntentKind.Celebrate => CompanionGreetingKind.Celebrate,
             _ => null
         };
-        if (message is not null) _eligible = now.AddMinutes(Math.Max(30, intervalMinutes));
-        return new(expression.Expression, expression.Motion, message);
+        if (greetingKind == null) return null;
+
+        // 大约两个小时没有主动说过话时，优先送上一句符合当下作息的问候；
+        // 算法卡点和休息邀请仍使用更具体的话术。
+        var dailyDue = now - _lastDailyGreeting >= TimeSpan.FromHours(2);
+        var useDaily = dailyDue && kind is not PetIntentKind.SuggestRest &&
+            greetingKind != CompanionGreetingKind.EncourageAlgorithm;
+        var selectedKind = useDaily
+            ? CompanionGreetingPresets.DayMoment(_clock.UtcNow.ToLocalTime().Hour)
+            : greetingKind.Value;
+        var greeting = _greetings.Next(selectedKind, now);
+        if (useDaily) _lastDailyGreeting = now;
+        var momentAction = CompanionActionRules.ForGreetingPreset(selectedKind);
+
+        _eligible = now.AddMinutes(Math.Max(30, intervalMinutes));
+        return new(momentAction.Expression, momentAction.Motion, greeting.Text, momentAction.Id, selectedKind);
     }
 }

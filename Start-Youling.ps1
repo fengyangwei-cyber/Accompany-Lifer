@@ -1,5 +1,6 @@
-param([switch]$Build, [switch]$Verify, [switch]$LocalOnly, [switch]$NoModel, [string]$Models = $env:YOULING_MODELS, [int]$AutoCloseSeconds = 0)
+param([switch]$Build, [switch]$Verify, [switch]$VerifySpeech, [switch]$LocalOnly, [switch]$NoModel, [string]$Models = $env:YOULING_MODELS, [int]$AutoCloseSeconds = 0)
 $ErrorActionPreference = 'Stop'
+if ($VerifySpeech) { $Verify = $true }
 $privateSdk = Join-Path $env:LOCALAPPDATA 'YoulingTools\dotnet10'
 if (Test-Path "$privateSdk\dotnet.exe") {
     $env:DOTNET_ROOT = $privateSdk
@@ -99,6 +100,7 @@ try {
         $desktopSettings.YOULING_VERIFY='1'
         $process = [System.Diagnostics.ProcessStartInfo]::new()
         $process.FileName = $desktop
+        if ($VerifySpeech) { $process.Arguments = '--speech-roundtrip' }
         $process.UseShellExecute = $false
         $process.RedirectStandardOutput = $true
         $process.RedirectStandardError = $true

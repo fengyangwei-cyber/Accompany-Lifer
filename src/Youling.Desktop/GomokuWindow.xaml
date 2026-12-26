@@ -1,0 +1,86 @@
+<Window x:Class="Youling.Desktop.GomokuWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="和鲸鲸下五子棋" Width="600" Height="700" MinWidth="550" MinHeight="650"
+        WindowStartupLocation="CenterScreen" Background="#EAF5F4"
+        Foreground="#173B4A" FontFamily="Microsoft YaHei UI" FontSize="14">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Foreground" Value="#23566A"/>
+            <Setter Property="BorderBrush" Value="#BBDADD"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#DDF1F0"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Chrome" Property="Opacity" Value=".45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="24,20,24,22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="再来一局" Click="Replay_Click"/>
+                <Button x:Name="SurrenderButton" Content="认输" Click="Surrender_Click"/>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="和鲸鲸下五子棋" FontSize="23" FontWeight="SemiBold"/>
+                <TextBlock Margin="1,4,0,0" Foreground="#557987" FontSize="12"
+                           Text="15 × 15 · 你执黑先行 · 五子连珠就赢"/>
+            </StackPanel>
+        </DockPanel>
+        <TextBlock x:Name="Status" Grid.Row="1" Margin="1,14,1,10" FontSize="13"
+                   Foreground="#2A6974" TextTrimming="CharacterEllipsis"/>
+        <Border Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Padding="9" CornerRadius="16" Background="#FFF9EC"
+                BorderBrush="#DFC9A0" BorderThickness="1">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity=".16" Color="#54656D"/>
+            </Border.Effect>
+            <Viewbox Stretch="Uniform">
+                <Canvas x:Name="BoardCanvas" Width="468" Height="468" Background="#EACF9D"
+                        Cursor="Cross" MouseLeftButtonUp="Board_MouseLeftButtonUp"/>
+            </Viewbox>
+        </Border>
+        <Border Grid.Row="3" Margin="0,14,0,0" Padding="15,12" CornerRadius="15"
+                Background="White" BorderBrush="#CDE1E3" BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Width="38" Height="38" CornerRadius="19" Background="#1C7B83"
+                        VerticalAlignment="Top">
+                    <TextBlock Text="鲸" Foreground="White" FontWeight="Bold" FontSize="16"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock x:Name="Speech" Grid.Column="1" Margin="12,2,0,0" TextWrapping="Wrap"
+                           LineHeight="22" VerticalAlignment="Center" Foreground="#234C5A"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

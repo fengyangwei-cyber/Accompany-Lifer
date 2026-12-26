@@ -3,9 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
         <Style TargetType="Button">
-            <Setter Property="Background" Value="#FAF6EE"/>
-            <Setter Property="Foreground" Value="#354941"/>
-            <Setter Property="BorderBrush" Value="#D7D0C3"/>
+            <Setter Property="Background" Value="#F7F9FD"/>
+            <Setter Property="Foreground" Value="#394A65"/>
+            <Setter Property="BorderBrush" Value="#DFE5F0"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="15,9"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -30,17 +30,17 @@
             </Setter>
         </Style>
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#3E6B5D"/>
-            <Setter Property="Foreground" Value="#FFFDF8"/>
-            <Setter Property="BorderBrush" Value="#3E6B5D"/>
+            <Setter Property="Background" Value="#485EAF"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#485EAF"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#FFFDF9"/>
-            <Setter Property="Foreground" Value="#2E3D37"/>
-            <Setter Property="BorderBrush" Value="#D8D0C2"/>
+            <Setter Property="Background" Value="#FBFCFF"/>
+            <Setter Property="Foreground" Value="#202D49"/>
+            <Setter Property="BorderBrush" Value="#D9E1EF"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CaretBrush" Value="#3E6B5D"/>
+            <Setter Property="CaretBrush" Value="#485EAF"/>
             <Setter Property="SelectionBrush" Value="#BFD3C5"/>
         </Style>
         <Style TargetType="CheckBox">
@@ -48,7 +48,7 @@
         </Style>
         <Style TargetType="ComboBoxItem">
             <Setter Property="Padding" Value="10,7"/>
-            <Setter Property="Foreground" Value="#2E3D37"/>
+            <Setter Property="Foreground" Value="#202D49"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ComboBoxItem">
@@ -69,9 +69,9 @@
             </Setter>
         </Style>
         <Style TargetType="ComboBox">
-            <Setter Property="Background" Value="#FBF8F1"/>
-            <Setter Property="BorderBrush" Value="#D8D0C2"/>
-            <Setter Property="Foreground" Value="#2E3D37"/>
+            <Setter Property="Background" Value="#F7FAFF"/>
+            <Setter Property="BorderBrush" Value="#D9E1EF"/>
+            <Setter Property="Foreground" Value="#202D49"/>
             <Setter Property="Padding" Value="10,7"/>
             <Setter Property="MinHeight" Value="36"/>
             <Setter Property="Template">
@@ -109,7 +109,7 @@
                             </ToggleButton>
                             <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False"
                                    IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="Fade">
-                                <Border Background="#FFFDF8" BorderBrush="#D4CCBE" BorderThickness="1" CornerRadius="8"
+                                <Border Background="#FFFFFF" BorderBrush="#D4CCBE" BorderThickness="1" CornerRadius="8"
                                         Padding="4" Margin="0,4,0,0"
                                         MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
                                         MaxHeight="280">

@@ -39,8 +39,7 @@ public sealed class DeepSeekPcmSession : IAsyncDisposable
             var result = await _socket.ReceiveAsync(buffer, linked.Token);
             if (result.MessageType == WebSocketMessageType.Close)
             {
-                await _sender;
-                return null;
+                throw new DeepSeekSpeechException("stream_error", "流式语音提前关闭。");
             }
             if (result.MessageType == WebSocketMessageType.Binary)
             {
@@ -55,10 +54,9 @@ public sealed class DeepSeekPcmSession : IAsyncDisposable
             using var document = JsonDocument.Parse(json);
             if (!document.RootElement.TryGetProperty("event", out var eventName) ||
                 eventName.GetString() != "finish") continue;
-            await _sender;
             var code = document.RootElement.TryGetProperty("code", out var status)
                 ? status.GetString() : "unknown";
-            if (code == "success") return null;
+            if (code == "success") { await _sender.WaitAsync(token); return null; }
             throw new DeepSeekSpeechException("stream_error", "DeepSeek 流式语音中断，请稍后重试。");
         }
         linked.Token.ThrowIfCancellationRequested();

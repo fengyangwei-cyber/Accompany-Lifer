@@ -1,6 +1,5 @@
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
-using NAudio.Wave.SampleProviders;
 
 namespace Youling.Desktop.Integration;
 
@@ -10,55 +9,66 @@ namespace Youling.Desktop.Integration;
 internal sealed class PcmStreamPlayer : IDisposable
 {
     private const int SampleRate = 24_000;
-    private const int PrebufferBytes = SampleRate * 2 * 180 / 1_000;
+    private const int PrebufferBytes = SampleRate * 2 * 280 / 1_000;
+    private const int LowWaterBytes = SampleRate * 2 * 45 / 1_000;
+    private const int RestartBytes = SampleRate * 2 * 180 / 1_000;
     private readonly BufferedWaveProvider _input;
     private readonly WasapiPlayer _output;
-    private readonly bool _pitchAdjusted;
     private readonly Action? _started;
+    private readonly object _sync = new();
+    private readonly CancellationTokenSource _guardStop = new();
     private bool _startRequested;
     private byte? _oddByte;
     private bool _playing;
+    private bool _rebuffering;
+    private bool _ending;
     private bool _disposed;
 
     public bool HasStarted => _playing;
+    public int RebufferCount { get; private set; }
 
-    public PcmStreamPlayer(NeuralVoiceProfile profile, int volumePercent, Action? started = null,
+    public PcmStreamPlayer(int volumePercent, Action? started = null,
         bool deferStart = false)
     {
-        _pitchAdjusted = Math.Abs(profile.PitchFactor - 1f) >= .001f;
         _started = started;
         _startRequested = !deferStart;
         _input = new BufferedWaveProvider(new WaveFormat(SampleRate, 16, 1), TimeSpan.FromSeconds(30))
         {
-            DiscardOnBufferOverflow = true,
+            DiscardOnBufferOverflow = false,
             ReadFully = true
         };
-        ISampleProvider samples = _input.ToSampleProvider();
-        if (_pitchAdjusted)
-            samples = new SmbPitchShiftingSampleProvider(samples) { PitchFactor = profile.PitchFactor };
-        IWaveProvider provider = _pitchAdjusted ? new SampleToWaveProvider16(samples) : _input;
         _output = new WasapiPlayerBuilder()
             .WithSharedMode()
             .WithLatency(70)
             .Build();
         _output.Volume = (float)(Math.Clamp(volumePercent, 0, 100) / 100d);
-        _output.Init(provider);
+        _output.Init(_input);
+        _ = Task.Run(() => GuardBufferAsync(_guardStop.Token));
+    }
+
+    public async Task WaitForSpaceAsync(int count, CancellationToken token)
+    {
+        while (_input.BufferedBytes + count + 2 > SampleRate * 2 * 28)
+            await Task.Delay(35, token);
     }
 
     public void AddPcm(byte[] data)
     {
-        if (_disposed || data.Length == 0) return;
-        var offset = 0;
-        if (_oddByte is { } first)
+        lock (_sync)
         {
-            var pair = new[] { first, data[0] };
-            _input.AddSamples(pair, 0, 2);
-            _oddByte = null;
-            offset = 1;
+            if (_disposed || data.Length == 0) return;
+            var offset = 0;
+            if (_oddByte is { } first)
+            {
+                var pair = new[] { first, data[0] };
+                _input.AddSamples(pair, 0, 2);
+                _oddByte = null;
+                offset = 1;
+            }
+            var evenLength = (data.Length - offset) / 2 * 2;
+            if (evenLength > 0) _input.AddSamples(data, offset, evenLength);
+            if (offset + evenLength < data.Length) _oddByte = data[^1];
         }
-        var evenLength = (data.Length - offset) / 2 * 2;
-        if (evenLength > 0) _input.AddSamples(data, offset, evenLength);
-        if (offset + evenLength < data.Length) _oddByte = data[^1];
         TryStart();
     }
 
@@ -70,28 +80,88 @@ internal sealed class PcmStreamPlayer : IDisposable
 
     public async Task CompleteAsync(CancellationToken token)
     {
-        TryStart();
-        while (!token.IsCancellationRequested && _input.BufferedBytes > 0) await Task.Delay(25, token);
+        token.ThrowIfCancellationRequested();
+        lock (_sync)
+        {
+            if (!_playing && _input.BufferedBytes == 0) throw new System.IO.IOException("未返回音频。");
+            _startRequested = true;
+            _ending = true;
+        }
+        TryStart(final: true);
+        while (_input.BufferedBytes > 0) await Task.Delay(25, token);
         if (_playing)
-            await Task.Delay(_pitchAdjusted ? 300 : 190, token);
+            await Task.Delay(190, token);
     }
 
-    private void TryStart()
+    private void TryStart(bool final = false)
     {
-        if (!_startRequested || _playing || _input.BufferedBytes < PrebufferBytes) return;
-        _playing = true;
-        _output.Play();
-        _started?.Invoke();
+        var startedNow = false;
+        lock (_sync)
+        {
+            if (_disposed || !_startRequested) return;
+            if (!_playing)
+            {
+                if (!final && _input.BufferedBytes < PrebufferBytes) return;
+                _output.Play();
+                _playing = true;
+                startedNow = true;
+            }
+            else if (_rebuffering && (_ending || _input.BufferedBytes >= RestartBytes))
+            {
+                _output.Play();
+                _rebuffering = false;
+            }
+        }
+        if (startedNow) _started?.Invoke();
+    }
+
+    private async Task GuardBufferAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(15, token);
+                lock (_sync)
+                {
+                    if (_disposed || !_playing || _ending) continue;
+                    var buffered = _input.BufferedBytes;
+                    if (!_rebuffering && buffered <= LowWaterBytes)
+                    {
+                        // 在缓存读空、WASAPI 开始填零之前暂停播放器。
+                        _output.Pause();
+                        _rebuffering = true;
+                        RebufferCount++;
+                    }
+                    else if (_rebuffering && buffered >= RestartBytes)
+                    {
+                        _output.Play();
+                        _rebuffering = false;
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException
+            or InvalidOperationException or ObjectDisposedException
+            or System.Runtime.InteropServices.COMException)
+        {
+            // 停止朗读时跟播放器一同退出。
+        }
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        try { _output.Stop(); } catch (Exception ex) when (ex is InvalidOperationException
-            or System.Runtime.InteropServices.COMException) { }
-        try { _output.Dispose(); } catch (Exception ex) when (ex is InvalidOperationException
-            or System.Runtime.InteropServices.COMException) { }
-        _input.ClearBuffer();
+        lock (_sync)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            try { _guardStop.Cancel(); } catch (ObjectDisposedException) { }
+            try { _output.Stop(); } catch (Exception ex) when (ex is InvalidOperationException
+                or System.Runtime.InteropServices.COMException) { }
+            try { _output.Dispose(); } catch (Exception ex) when (ex is InvalidOperationException
+                or System.Runtime.InteropServices.COMException) { }
+            _input.ClearBuffer();
+        }
+        _guardStop.Dispose();
     }
 }
