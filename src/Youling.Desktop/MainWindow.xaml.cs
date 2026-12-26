@@ -40,7 +40,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            Privacy.Text = string.Join("     ·     ", snapshots.Select(s =>
+            Privacy.Text = "此刻采集    " + string.Join("     ·     ", snapshots.Select(s =>
                 (s.Capability switch
                 {
                     Contracts.Capabilities.CapabilityKind.ScreenUnderstanding => "屏幕",
@@ -49,7 +49,7 @@ public partial class MainWindow : Window
                     Contracts.Capabilities.CapabilityKind.UiAutomation => "窗口控件",
                     Contracts.Capabilities.CapabilityKind.CloudModel => "云端模型",
                     _ => "其他"
-                }) + (s.IsEnabled ? " 开启中" : " 关闭")));
+                }) + (s.IsEnabled ? " 采集中" : " 空闲")));
         }
         finally { _checking = false; }
     }
@@ -99,6 +99,7 @@ public partial class MainWindow : Window
         _petProbe.ActiveMode = () => _autonomous != null ? PetCommand.Autonomous :
             _shared != null ? PetCommand.Share : _watch != null ? PetCommand.Local : null;
         _petProbe.CommonStoryActive = () => CommonStoryActive;
+        _petProbe.VoiceMode = () => VoiceMode;
         _petProbe.CommandRequested += OnPetCommand;
         _petProbe.ActionRequested += OnCompanionActionRequested;
         _petProbe.InputVisibilityChanged += visible =>
@@ -285,7 +286,7 @@ public partial class MainWindow : Window
             DateTime.Now.Hour switch { < 6 => "夜深了，慢慢来", < 12 => "早安，今天也一起吧", < 18 => "下午好，我在这里", _ => "晚上好，辛苦啦" };
         ControlStatusText.Text = _paused
             ? $"桌宠已静止，{_controls.State.PausedUntil!.Value.ToLocalTime():HH:mm} 恢复。可提前结束暂停。"
-            : _quiet ? "停止自主动作，仍会回应你的心情。" : "拖动桌宠换位置，底栏可直接输入或说话，右键点歌、共看与感知。";
+            : _quiet ? "停止自主动作，仍会回应你的心情。" : "想聊聊就叫我，想一起看点什么就把窗口指给我。";
         if (!_paused && _schedule.FocusRemaining != null)
         {
             Mode.Text = "●  专注陪伴";

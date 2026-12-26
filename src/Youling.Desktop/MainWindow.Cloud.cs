@@ -186,7 +186,7 @@ public partial class MainWindow
         if (_petProbe == null) OpenPetProbe_Click(this, new RoutedEventArgs());
         _watch = new();
         _nextSample = 0;
-        SceneButton.Content = "结束陪伴";
+        SceneButton.Content = "结束看屏";
         _nextGreeting = 0;
         _pendingGreeting = true;
         _sceneText = "本机识别中";
@@ -229,7 +229,7 @@ public partial class MainWindow
     {
         if (_watch is not { } watch || _polling || _preview != null || _instantLook != null) return;
         if (Environment.TickCount64 < _nextSample &&
-            !(_autonomous?.FrameDue(Environment.TickCount64) == true && CanComment && CloudReady && _dialogue != null)) return;
+            !(_autonomous?.FrameDue(Environment.TickCount64) == true && CanObserveScreen && CloudReady && _dialogue != null)) return;
         _polling = true;
         _nextSample = Environment.TickCount64 + 6000;
         try
@@ -273,7 +273,7 @@ public partial class MainWindow
                     _nextGreeting = Environment.TickCount64 + 180000;
                 }
             }
-            if (previous != _scene && !Frozen && _operation == null && _prompt == null && _live == null)
+            if (previous != _scene && !Frozen && _operation == null && _prompt == null && VoiceMode != VoiceSessionMode.Conversation)
             {
                 if (_scene is SceneKind.WritingDocument or SceneKind.Programming or SceneKind.SolvingAlgorithm
                     or SceneKind.WatchingVideo or SceneKind.FocusedWork)
@@ -303,7 +303,11 @@ public partial class MainWindow
     {
         if (!CloudReady || _paused || _dialogue == null || _preview != null) return;
         if (!CheckBudget()) return;
-        StopLive();
+        if (VoiceMode == VoiceSessionMode.Conversation)
+        {
+            Feedback.Text = "语音对话中可以说「快看这里」。结束对话后可再选窗口。";
+            return;
+        }
         StopScene();
         Interrupt();
         using var source = new CancellationTokenSource();

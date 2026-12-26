@@ -8,7 +8,7 @@ using Youling.Infrastructure.Windows.Ipc;
 
 namespace Youling.Desktop;
 
-public enum PetCommand { Tasks, Local, Share, Autonomous, Stop, Play, Gomoku, LookNow, CommonStory, Music, Next, Pause, Resume, Status }
+public enum PetCommand { Tasks, Local, Share, Autonomous, Stop, Play, Gomoku, LookNow, CommonStory, Music, Next, Pause, Resume, Status, OfflineWake }
 
 public partial class MainWindow
 {
@@ -41,6 +41,12 @@ public partial class MainWindow
     private async void OnPetCommand(PetCommand command)
     {
         if (_closed || _petProbe == null) return;
+        if (command == PetCommand.OfflineWake)
+        {
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
+            if (!_closed && _petProbe != null) ToggleWake();
+            return;
+        }
         if (command == PetCommand.Gomoku)
         {
             OpenGomoku();
@@ -48,7 +54,7 @@ public partial class MainWindow
         }
         if (command == PetCommand.LookNow)
         {
-            if (_operation != null || _preview != null || _live != null)
+            if (_operation != null || _preview != null || VoiceMode == VoiceSessionMode.Conversation)
             {
                 _petProbe.ShowNote("我还在忙，稍后再点一次。连续对话中可以直接说“快看这里”。");
                 _dismissAt = Environment.TickCount64 + 6000;
@@ -56,7 +62,7 @@ public partial class MainWindow
             }
             // Wait for the popup to close before asking Windows for the foreground frame.
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ContextIdle);
-            if (_closed || _petProbe == null || _operation != null || _preview != null || _live != null) return;
+            if (_closed || _petProbe == null || _operation != null || _preview != null || VoiceMode == VoiceSessionMode.Conversation) return;
             var target = ResolveRecentExternalWindow();
             if (target == 0 || _shared != null && target.ToInt64() != _shared.Target)
             {
@@ -87,10 +93,13 @@ public partial class MainWindow
         }
         if (command == PetCommand.Stop)
         {
+            var talking = VoiceMode == VoiceSessionMode.Conversation;
+            StopLive();
+            if (talking) Interrupt();
             StopMonitorTask();
             StopCommonStory();
             StopScene(revokeAutonomous: true);
-            _petProbe?.ShowNote("已停止共同故事、看屏、自主陪伴与持续监控。");
+            _petProbe?.ShowNote("已停止语音、共同故事、看屏与持续监控。");
             _dismissAt = Environment.TickCount64 + 3000;
             return;
         }

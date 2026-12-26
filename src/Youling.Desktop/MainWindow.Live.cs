@@ -12,22 +12,43 @@ public partial class MainWindow
     private string _liveText = "";
     private bool _waitingForWake;
 
+    private VoiceSessionMode VoiceMode => _live == null ? VoiceSessionMode.Off :
+        _waitingForWake ? VoiceSessionMode.Standby : VoiceSessionMode.Conversation;
+
     private void UpdateLiveStatus()
     {
         if (_closed) return;
+        var screen = _preview != null ? "预览中" : _watch == null ? "" :
+            _shared != null ? "限定共看" : _autonomous != null ? "自主看屏" : "本机跟随";
+        var voice = VoiceMode;
+        var badge = voice switch
+        {
+            VoiceSessionMode.Standby => "本机聆听",
+            VoiceSessionMode.Conversation => "语音对话",
+            _ => ""
+        };
         if (_petProbe is PetWindow pet)
-            pet.ShowScene(_waitingForWake ? "本机聆听 · 在吗鲸鲸" :
-                _live != null ? "语音对话 · " + _liveText : _watch == null ? "" :
-                _shared != null || _autonomous != null ? _sceneText : "本机跟随 · " + _sceneText);
-        var status = _monitorStatus.Length > 0 ? _monitorStatus :
-            _live == null ? _sceneText : _waitingForWake ? _liveText :
-                $"{_liveText} · {Math.Max(0, (int)(_liveEnd - DateTimeOffset.UtcNow).TotalSeconds)} 秒";
-        LiveState.Text = status.Length == 0 ? (_quiet
-            ? "退出安静模式可开启自主看屏、连续语音和场景陪伴"
-            : "开启自主看屏、限定共看或安静陪伴") : status;
+            pet.ShowScene(badge.Length == 0 ? screen.Length == 0 ? "" : _sceneText :
+                screen.Length == 0 ? badge + (_waitingForWake ? " · 在吗鲸鲸" : " · " + _liveText) :
+                badge + "  ·  " + screen);
+
+        LiveState.Text = voice switch
+        {
+            VoiceSessionMode.Standby => "本机待命 · 在吗鲸鲸",
+            VoiceSessionMode.Conversation => $"{_liveText} · {Math.Max(0, (int)(_liveEnd - DateTimeOffset.UtcNow).TotalSeconds)} 秒",
+            _ => _quiet ? "安静模式" : "说「在吗鲸鲸」唤醒"
+        };
+        ScreenState.Text = _monitorStatus.Length > 0 ? _monitorStatus :
+            _preview != null ? "正在预览窗口" : screen.Length == 0 ? "选择要一起看的窗口" :
+            _sceneText.Length == 0 ? screen : _sceneText;
         LiveState.ToolTip = LiveState.Text;
-        LiveButton.Content = _live == null ? "连续对话" : _waitingForWake ? "关闭唤醒" : "结束对话";
-        WakeButton.Visibility = _live == null ? Visibility.Visible : Visibility.Collapsed;
+        ScreenState.ToolTip = ScreenState.Text;
+        VoiceDot.Fill = (System.Windows.Media.Brush)FindResource(voice == VoiceSessionMode.Off ? "IdleDot" : "OnDot");
+        ScreenDot.Fill = (System.Windows.Media.Brush)FindResource(screen.Length == 0 ? "IdleDot" : "OnDot");
+        LiveButton.Content = voice == VoiceSessionMode.Conversation ? "结束对话" : "连续对话";
+        LiveButton.Visibility = _waitingForWake ? Visibility.Collapsed : Visibility.Visible;
+        WakeButton.Content = _waitingForWake ? "关闭唤醒" : "离线唤醒";
+        WakeButton.Visibility = voice == VoiceSessionMode.Conversation ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void StopLive()
@@ -47,7 +68,29 @@ public partial class MainWindow
         else BeginLive(false);
     }
 
-    private void Wake_Click(object sender, RoutedEventArgs e) => BeginLive(true);
+    private void Wake_Click(object sender, RoutedEventArgs e) => ToggleWake();
+
+    private void ToggleWake()
+    {
+        if (_live != null)
+        {
+            var talking = !_waitingForWake;
+            StopLive();
+            if (talking) { Interrupt(); ShowMode(); }
+            return;
+        }
+        if (_paused || _quiet || _safety || !_preferences.AllowDictation || DictationClient.Pipe == null ||
+            !CloudReady || !_cloud.AllowVoice || !CloudSpeechReady || _dictating || _operation != null)
+        {
+            Feedback.Text = _paused || _quiet || _safety ? "请先退出暂停、安静或安全模式。" :
+                _dictating || _operation != null ? "请等当前任务结束后再开启唤醒。" :
+                "请检查听写权限、感知服务和云端语音对话设置。";
+            _petProbe?.ShowNote(Feedback.Text);
+            _dismissAt = Environment.TickCount64 + 6000;
+            return;
+        }
+        BeginLive(true);
+    }
 
     private async void BeginLive(bool wait)
     {
@@ -61,13 +104,14 @@ public partial class MainWindow
         if (!CheckBudget()) return;
         const string keyword = DictationClient.OfflinePhrase;
         var rearm = wait;
+        var owner = wait && _petProbe is Window { IsVisible: true } pet && WindowState == WindowState.Minimized ? pet : this;
         var lead = wait ? $"本次开启后，麦克风会持续待命，直到手动关闭或退出。待机音频仅在本机内存中判断，不上传、不保存。\n\n请连贯说「{keyword}」，听到回应再提问。误唤醒也可能开启云端对话。连续两轮没有说话会回到本机待机。\n\n唤醒后" : "";
         var network = "短语音会发送给 DeepSeek 识别并按语音时长计费。" +
             (string.IsNullOrEmpty(_cloud.ChatModel) ? "" : "转写文字将发给 OpenRouter 及下游模型服务商。");
-        if (System.Windows.MessageBox.Show(this, lead + "每次对话最多 5 分钟，自动发送并朗读回复。" +
+        if (System.Windows.MessageBox.Show(owner, lead + "每次对话最多 5 分钟，自动发送并朗读回复。" +
             network + "请先确认周围的人同意。在主窗口按 Esc 或点击关闭唤醒、结束对话可退出。", "开始语音陪伴？",
             MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
-        if (_paused || _quiet || _closed) return;
+        if (_paused || _quiet || _closed || _live != null || _safety) return;
         Interrupt();
         _schedule.Focus(null);
         _dismissAt = 0;
@@ -109,7 +153,7 @@ public partial class MainWindow
                 if (_live != session || session.IsCancellationRequested) break;
                 if (wait)
                 {
-                    if (result == keyword)
+                    if (result == keyword && _prompt == null && _preview == null && _operation == null && IsEnabled)
                     {
                         _waitingForWake = wait = false;
                         _liveEnd = DateTimeOffset.UtcNow.AddMinutes(5);

@@ -6,11 +6,13 @@ using Separator = System.Windows.Controls.Separator;
 
 namespace Youling.Desktop;
 
+public enum VoiceSessionMode { Off, Standby, Conversation }
+
 internal static class PetCommands
 {
     public static void Build(Window owner, ContextMenu menu, MenuItem actions, MenuItem input,
         Action<PetCommand> send, Func<PetCommand?> activeMode, Action talk, MenuItem? reduceMotion = null,
-        Func<bool>? commonStoryActive = null)
+        Func<bool>? commonStoryActive = null, Func<VoiceSessionMode>? voiceMode = null)
     {
         menu.Style = (Style)owner.FindResource("SeaMenuStyle");
         var style = (Style)owner.FindResource("PetRowStyle");
@@ -56,11 +58,24 @@ internal static class PetCommands
         menu.Opened += (_, _) =>
             commonStory.Header = commonStoryActive?.Invoke() == true ? "共同故事  ·  正在同桌共玩" : "共同故事";
         menu.Items.Add(commonStory);
-        var stop = Command(PetCommand.Stop, "停止陪伴与共同故事", "\uE71A");
-        stop.ToolTip = "停止共同故事、持续陪伴、看屏与监控任务，并撤销看屏授权";
+        var stop = Command(PetCommand.Stop, "停止全部陪伴", "\uE71A");
+        stop.ToolTip = "停止语音、共同故事、持续陪伴、看屏与监控任务，并撤销看屏授权";
         menu.Items.Add(stop);
         Divide();
 
+        var wake = Command(PetCommand.OfflineWake, "开启离线唤醒", "\uE720");
+        menu.Opened += (_, _) =>
+        {
+            var mode = voiceMode?.Invoke() ?? VoiceSessionMode.Off;
+            wake.Header = mode switch
+            {
+                VoiceSessionMode.Standby => "关闭离线唤醒",
+                VoiceSessionMode.Conversation => "结束语音对话",
+                _ => "开启离线唤醒"
+            };
+            wake.InputGestureText = mode == VoiceSessionMode.Off ? "在吗鲸鲸" : "保留看屏状态";
+        };
+        menu.Items.Add(wake);
         menu.Items.Add(Row("语音输入", "\uE720", talk));
         input.Style = style;
         input.Icon = "\uE765";

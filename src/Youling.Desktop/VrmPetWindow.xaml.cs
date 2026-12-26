@@ -39,6 +39,7 @@ public partial class VrmPetWindow : Window, ICompanionPetWindow
     public event Action<bool>? InputVisibilityChanged;
     public Func<PetCommand?>? ActiveMode { get; set; }
     public Func<bool>? CommonStoryActive { get; set; }
+    public Func<VoiceSessionMode>? VoiceMode { get; set; }
     public long MenuTarget { get; private set; }
     internal WpfContextMenu CompanionMenu => _menu;
 
@@ -197,7 +198,8 @@ public partial class VrmPetWindow : Window, ICompanionPetWindow
         _inputToggle.Click += (_, _) => ChangeInputVisibility(_inputToggle.IsChecked);
         PetCommands.Build(this, _menu, _actions, _inputToggle,
             command => CommandRequested?.Invoke(command), () => ActiveMode?.Invoke(), () => TalkRequested?.Invoke(),
-            commonStoryActive: () => CommonStoryActive?.Invoke() == true);
+            commonStoryActive: () => CommonStoryActive?.Invoke() == true,
+            voiceMode: () => VoiceMode?.Invoke() ?? VoiceSessionMode.Off);
         ConfigureActions(null);
     }
 

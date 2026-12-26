@@ -61,10 +61,10 @@ public partial class MainWindow
         _nextGreeting = 0;
         _pendingGreeting = true;
         _sceneText = "自主陪伴中 · 正在熟悉当前窗口";
-        SceneButton.Content = "结束陪伴";
+        SceneButton.Content = "结束看屏";
         _petProbe?.ShowNote("自主看屏已开启。我会自己留意合适的时候，受保护窗口会安静跳过。");
         _dismissAt = Environment.TickCount64 + 6000;
-        Feedback.Text = "已开启自主看屏陪伴，不需要逐窗口点击；Esc 或再次点“结束陪伴”可停止。";
+        Feedback.Text = "已开启自主看屏陪伴，不需要逐窗口点击；Esc 或再次点“结束看屏”可停止。";
         PollScene();
     }
 
@@ -92,7 +92,7 @@ public partial class MainWindow
     {
         if (_closed || !_ready || _watch != null || _preview != null || _autonomous != null ||
             !_preferences.AllowAutonomousScreen || Frozen || _schedule.FocusRemaining != null ||
-            _safety || _live != null || _operation != null || !CloudReady ||
+            _safety || VoiceMode == VoiceSessionMode.Conversation || _operation != null || !CloudReady ||
             SceneClient.Pipe == null ||
             Environment.GetEnvironmentVariable("YOULING_VERIFY") == "1")
             return;
@@ -102,7 +102,7 @@ public partial class MainWindow
     private async Task ObserveAutonomousAsync(AutonomousScreenSession session, CancellationTokenSource watch)
     {
         var now = Environment.TickCount64;
-        if (!session.FrameDue(now) || !CloudReady || _dialogue == null || !CanComment || Frozen) return;
+        if (!session.FrameDue(now) || !CloudReady || _dialogue == null || !CanObserveScreen || Frozen) return;
         if (LimitMessage() is { } limit)
         {
             session.Defer(now, SceneReadIssue.Unavailable);
@@ -139,7 +139,7 @@ public partial class MainWindow
                 UpdateLiveStatus();
                 return;
             }
-            if (!CanComment || sample.Blocked || CurrentForeground() != sample.Window) return;
+            if (!CanObserveScreen || sample.Blocked || CurrentForeground() != sample.Window) return;
             var decision = session.Evaluate(sample.Window, sample.Preview, Environment.TickCount64, _scene);
             if (decision == AutonomousFrameDecision.Ready)
             {

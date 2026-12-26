@@ -63,7 +63,8 @@ public class DictationTests
     public async Task OfflineWakeNeverRunsCloudCaptionsOrTranscription(bool match)
     {
         var mic = new FakeCaptureAdapter(CapabilityKind.Microphone);
-        await using var leases = new CapabilityLeaseCoordinator([mic], new SystemSenseClock());
+        var screen = new FakeCaptureAdapter(CapabilityKind.ScreenUnderstanding);
+        await using var leases = new CapabilityLeaseCoordinator([mic, screen], new SystemSenseClock());
         await leases.InitializeAsync();
         using var audio = new Audio();
         var name = CapabilityPipeNames.CreateCurrentUserCapabilityPipe(Guid.NewGuid().ToString("N"));
@@ -88,12 +89,21 @@ public class DictationTests
         var transcript = DictationClient.ListenAsync(name, Task.Delay(Timeout.Infinite, stop.Token),
             () => ready.SetResult(), stop.Token, DictationClient.OfflinePhrase);
         await ready.Task.WaitAsync(stop.Token);
+        var now = DateTimeOffset.UtcNow;
+        var lease = new SensorLease(Guid.NewGuid(), CapabilityKind.ScreenUnderstanding, now,
+            now.AddSeconds(5), "screen-during-wake");
+        var grant = await leases.HandleAsync(new CapabilityLeaseGrant(1, Guid.NewGuid(), now, lease), stop.Token);
+        Assert.Equal(CapabilityLeaseResult.Accepted, grant.Result);
+        Assert.True(mic.IsCapturing && screen.IsCapturing);
         var silence = new float[480];
         for (var i = 0; i < 600; i++) audio.ProcessMicrophone(silence);
         audio.ProcessMicrophone(Enumerable.Repeat(0.25f, 14400).ToArray());
         await Task.Delay(150, stop.Token);
         for (var i = 0; i < 90; i++) audio.ProcessMicrophone(silence);
         Assert.Equal(match ? DictationClient.OfflinePhrase : "", await transcript);
+        Assert.True(screen.IsCapturing);
+        await leases.HandleAsync(new CapabilityLeaseRevoke(1, Guid.NewGuid(), DateTimeOffset.UtcNow,
+            lease.LeaseId, lease.Capability, "screen-ended"), stop.Token);
         stop.Cancel();
         await running;
         Assert.Equal(0, cloudCalls);

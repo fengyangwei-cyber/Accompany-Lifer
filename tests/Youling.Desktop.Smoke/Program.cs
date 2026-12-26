@@ -240,6 +240,8 @@ internal static class Program
             return VrmChecks.Run(vrmModel, vrmFolder);
         var app = new App();
         app.InitializeComponent();
+        if (Environment.GetCommandLineArgs() is [_, "--wake-screen-check"])
+            return WakeScreenChecks.Run();
         var exitCode = 1;
         app.Startup += async (_, _) =>
         {
@@ -273,7 +275,7 @@ internal static class Program
                 }
 
                 Console.WriteLine(Get<TextBlock>("Privacy").Text);
-                if (!Get<Button>("MicButton").IsEnabled || !Get<TextBlock>("Privacy").Text.Contains("麦克风 关闭"))
+                if (!Get<Button>("MicButton").IsEnabled || !Get<TextBlock>("Privacy").Text.Contains("麦克风 空闲"))
                     throw new InvalidOperationException("Expected connected Sense with capture disabled.");
                 Click("PetButton");
                 if (Get<Button>("PetButton").Content.ToString() != "收起伙伴") throw new InvalidOperationException();

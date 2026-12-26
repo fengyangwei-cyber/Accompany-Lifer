@@ -8,6 +8,7 @@ internal interface ICompanionPetWindow
 {
     Func<PetCommand?>? ActiveMode { get; set; }
     Func<bool>? CommonStoryActive { get; set; }
+    Func<VoiceSessionMode>? VoiceMode { get; set; }
     long MenuTarget { get; }
     double Left { get; set; }
     double Top { get; set; }

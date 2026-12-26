@@ -68,8 +68,9 @@ public partial class MainWindow
     private int _idleTheaterIndex;
     private CompanionActionId _lastTheaterAction = CompanionActionId.None;
     private const long IdleTheaterIntervalMilliseconds = 120_000;
-    private bool CanComment => !Frozen && !_closed && IsEnabled && _operation == null && !_dictating &&
-        _prompt == null && _live == null && !Presenting && Message.Text.Length == 0;
+    private bool CanObserveScreen => !Frozen && !_closed && IsEnabled && _operation == null && !_dictating &&
+        _prompt == null && !Presenting && Message.Text.Length == 0;
+    private bool CanComment => CanObserveScreen && VoiceMode != VoiceSessionMode.Conversation;
 
     private static long CurrentForeground() =>
         Youling.Infrastructure.Windows.UiAutomation.WindowsForegroundWindowAccessor.GetForegroundWindowHandle().ToInt64();
@@ -196,12 +197,12 @@ public partial class MainWindow
             Feedback.Text = "这次共看已结束。";
             return;
         }
-        if (!CanComment || !sharing.Due(now)) return;
+        if (!CanObserveScreen || !sharing.Due(now)) return;
         _nextSample = now + 15000;
         var sample = await SceneClient.ReadAsync(true, watch.Token, sharing.Target);
         try
         {
-            if (_watch != watch || !CanComment || watch.IsCancellationRequested) return;
+            if (_watch != watch || !CanObserveScreen || watch.IsCancellationRequested) return;
             if (sample.Blocked || sample.Window != sharing.Target || sample.Preview == null)
             {
                 _sceneText = "共看暂停 · 等待原窗口";

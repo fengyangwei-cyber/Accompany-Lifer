@@ -92,6 +92,7 @@ internal static class PetInteractionChecks
         if (selected != PetCommand.LookNow || menu.Items.OfType<MenuItem>().Count(x => x.Tag is PetCommand.Stop) != 1)
             throw new InvalidDataException("即时看屏或停止入口未接通");
         whale.ActiveMode = () => PetCommand.Autonomous;
+        whale.VoiceMode = () => VoiceSessionMode.Standby;
         menu.PlacementTarget = whale;
         menu.IsOpen = true;
         menu.UpdateLayout();
@@ -102,6 +103,12 @@ internal static class PetInteractionChecks
         png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
         using (var file = File.Create(Path.Combine(AppContext.BaseDirectory, "pet-menu.png"))) png.Save(file);
         var modes = (MenuItem)menu.Items[1];
+        var wake = menu.Items.OfType<MenuItem>().Single(i => i.Tag is PetCommand.OfflineWake);
+        if (wake.Header.ToString() != "关闭离线唤醒")
+            throw new InvalidDataException("看屏期间菜单没有反映离线唤醒状态。");
+        wake.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        if (selected != PetCommand.OfflineWake)
+            throw new InvalidDataException("离线唤醒没有独立的菜单命令。");
         if (modes.Items.Count != 3 || !modes.Header.ToString()!.Contains("自主看屏中") ||
             ((MenuItem)modes.Items[2]).Header.ToString() != "关闭自主看屏")
             throw new InvalidDataException("持续陪伴子菜单没有反映当前模式");
@@ -145,6 +152,8 @@ internal static class PetInteractionChecks
         whale.React(PetExpression.Neutral, PetMotionCue.Breathe, false);
         whale.Close();
         var vrm = new VrmPetWindow();
+        if (!vrm.CompanionMenu.Items.OfType<MenuItem>().Any(i => i.Tag is PetCommand.OfflineWake))
+            throw new InvalidDataException("VRM 菜单缺少离线唤醒。");
         if (vrm.Height != 430 || ((Border)vrm.FindName("InputBar")).Visibility != Visibility.Collapsed)
             throw new InvalidDataException("VRM pet input must start collapsed.");
         vrm.SetInputVisible(true);

@@ -115,6 +115,7 @@ public partial class PetWindow : Window, ICompanionPetWindow
 
     public Func<PetCommand?>? ActiveMode { get; set; }
     public Func<bool>? CommonStoryActive { get; set; }
+    public Func<VoiceSessionMode>? VoiceMode { get; set; }
     public long MenuTarget { get; private set; }
     internal WpfContextMenu CompanionMenu => _menu;
     internal CompanionActionId ActivePreviewAction => _renderer.PreviewAction;
@@ -296,7 +297,8 @@ public partial class PetWindow : Window, ICompanionPetWindow
         };
         PetCommands.Build(this, menu, _gestures, _inputToggle,
             command => CommandRequested?.Invoke(command), () => ActiveMode?.Invoke(), () => TalkRequested?.Invoke(),
-            reduceMotion, () => CommonStoryActive?.Invoke() == true);
+            reduceMotion, () => CommonStoryActive?.Invoke() == true,
+            voiceMode: () => VoiceMode?.Invoke() ?? VoiceSessionMode.Off);
         return menu;
     }
 
