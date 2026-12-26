@@ -152,6 +152,12 @@ describe('结局卡与档案页界面', () => {
     })
     await flushPromises()
 
+    expect(endingWrapper.find('.ending-card').exists()).toBe(false)
+    expect(endingWrapper.get('.film .line').text()).toContain('肩膀又湿了')
+    expect(endingWrapper.text()).not.toContain('结局三')
+    await endingWrapper.get('.film .skip').trigger('click')
+    expect(endingWrapper.get('.farewell h1').text()).toBe('雨停以后')
+    await endingWrapper.get('.record').trigger('click')
     expect(endingWrapper.find('.ending-card').exists()).toBe(true)
     expect(endingWrapper.get('.ending-card__title').text()).toContain('雨停以后')
     expect(endingWrapper.text()).toContain('两人共持，居中不偏')

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import EpilogueFilm from '@/components/ending-card/EpilogueFilm.vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   getEndingContent,
@@ -14,9 +15,11 @@ const audio = useAudioStore()
 
 onMounted(() => {
   game.refreshGallery()
-  audio.setBgm('ending')
+  if (!game.endingResolution) audio.setBgm('ending')
 })
 
+const reading = ref(false)
+watch(reading, open => { if (open) audio.setBgm('ending') }, { flush: 'post' })
 const resolution = computed(() => game.endingResolution)
 const content = computed(() =>
   resolution.value ? (getEndingContent(resolution.value.ending_id) ?? null) : null,
@@ -47,6 +50,12 @@ const variantLabel = computed(() =>
       </div>
     </section>
 
+    <EpilogueFilm
+      v-else-if="!reading"
+      :result="resolution"
+      :title="content.title"
+      @record="reading = true"
+    />
     <article
       v-else
       class="ending-card"
@@ -82,7 +91,7 @@ const variantLabel = computed(() =>
       <section class="ending-card__record">
         <h2 class="ending-card__section-title">委托记录</h2>
         <p>{{ content.commission_record }}</p>
-        <p class="ending-card__anchor">视觉锚点：{{ content.gallery_anchor }}</p>
+
       </section>
 
       <aside class="desk-note">
@@ -91,6 +100,7 @@ const variantLabel = computed(() =>
         <p>回到桌面再讲给我听吧。今晚，换我听你说。</p>
       </aside>
       <footer class="ending-card__footer">
+        <button class="ending-link" @click="reading = false">重看尾声</button>
         <RouterLink class="ending-link ending-link--primary" to="/archive">
           查看结局图鉴与档案
         </RouterLink>

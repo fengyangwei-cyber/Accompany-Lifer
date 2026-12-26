@@ -830,12 +830,7 @@ onBeforeUnmount(() => {
           />
 
           <section v-else-if="endingNode" class="checkpoint-card">
-            <p class="checkpoint-card__eyebrow">结局已判定</p>
-            <h2 class="checkpoint-card__title">结局卡已生成</h2>
-            <p class="checkpoint-card__text">
-              主理人的最终行动已经写入，结局判定完成。
-            </p>
-            <RouterLink class="primary-button" to="/ending">查看结局</RouterLink>
+            <RouterLink class="primary-button" to="/ending">听完最后一段雨声</RouterLink>
           </section>
 
           <section v-else-if="checkpointNode" class="checkpoint-card">

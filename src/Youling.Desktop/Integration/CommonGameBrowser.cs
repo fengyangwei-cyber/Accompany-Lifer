@@ -224,6 +224,14 @@ internal sealed class CommonGameBrowser : IAsyncDisposable
           const text = (root, selector) => clean(root?.querySelector(selector)?.innerText);
           const player = document.querySelector('.scene-player');
           if (player?.dataset.readingPaused === 'true' || document.querySelector('[aria-modal="true"], .dialogue-box[data-typing="true"]')) return null;
+          const film = document.querySelector('.film');
+          if (film) return {
+            route: location.pathname, surface: 'Ending',
+            chapter: text(film, 'h1') || '偏向你的伞 · 尾声',
+            location: '', layer: '', speaker: text(film, '.speaker'),
+            text: text(film, '.line'), direction: '尾声放映中',
+            prompt: '', hint: text(film, '.action'), choices: []
+          };
           const ending = document.querySelector('.ending-card');
           if (ending) return {
             route: location.pathname, surface: 'Ending', chapter: text(ending, '.ending-card__title'),

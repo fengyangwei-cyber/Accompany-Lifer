@@ -145,7 +145,7 @@ public partial class MainWindow
                         _commonStoryLastReply = null;
                     _commonStorySnapshot = stable;
                     RememberVisibleBeat(stable);
-                    if (stable.Speaker == "鲸鲸")
+                    if (stable.Speaker == "鲸鲸" || stable.Direction == "尾声放映中")
                     {
                         await Task.Delay(350, session.Token);
                         continue;

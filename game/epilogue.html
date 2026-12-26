@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>偏向你的伞 · 尾声试映</title>
+<style>
+body{margin:0;background:#0d171c;color:#fff5dc;font-family:serif}
+main{max-width:740px;margin:10vh auto;padding:6vw}
+main h1{font:normal 40px serif;letter-spacing:.15em}
+main p{color:#c3b9a8;line-height:1.9}
+main button{padding:16px 24px;background:#192a31;color:#f6d59e;border:1px solid #a68b5e66;margin:6px;border-radius:3px;font:18px serif;cursor:pointer}
+main button:hover{background:#34515d}
+</style>
+</head>
+<body>
+<main>
+<p>万物告白事务所　 /　 第一案</p>
+<h1>偏向你的伞</h1>
+<p>尾声试映 · 含剧透，不读取或改写存档。建议戴上耳机。<br>画面会自动向前。遇到金色提示，请亲手回应。</p>
+<div id="choices"></div>
+</main>
+<div id="film"></div>
+<script type="module">
+import {createApp, h} from 'vue'
+import {createPinia} from 'pinia'
+import {createMemoryHistory, createRouter} from 'vue-router'
+import EpilogueFilm from './src/components/ending-card/EpilogueFilm.vue'
+import {getEndingContent} from './src/systems/content/endingCatalog'
+import './src/app/styles/tokens.css'
+import './src/app/styles/base.css'
+import './src/app/styles/jingjing.css'
+const choices = [
+  ['ending_03','standard','雨停以后'],
+  ['ending_01','informed','雨里照旧 · 挽住'],
+  ['ending_01','unknowing','雨里照旧 · 回头'],
+  ['ending_02_b1','b1','这次没去 · 轻声'],
+  ['ending_02_b2','b2','这次没去 · 两碗汤'],
+  ['ending_04','standard','未送达'],
+]
+for (const [ending_id,variant,label] of choices) {
+  const b=document.createElement('button')
+  b.textContent=label
+  b.onclick=()=>{
+    document.querySelector('main').hidden=true
+    const router=createRouter({history:createMemoryHistory(),routes:[{path:'/',component:{}}]})
+    const app=createApp({render:()=>h(EpilogueFilm,{
+      result:{ending_id,variant}, title:getEndingContent(ending_id).title, preview:true,
+      onRecord:()=>location.reload(),
+    })})
+    app.use(createPinia()).use(router).mount('#film')
+  }
+  document.querySelector('#choices').append(b)
+}
+</script>
+</body>
+</html>
