@@ -78,7 +78,7 @@ internal static class PetInteractionChecks
             throw new InvalidDataException("Desktop pet reply bubble did not collapse cleanly.");
         pet.Close();
 
-        var whale = new PetWindow(autoCloseAfter: TimeSpan.FromSeconds(3));
+        var whale = new PetWindow(autoCloseAfter: TimeSpan.FromSeconds(10));
         var art = ArchetypeArtwork.Render(ArchetypeCatalog.Find("tide")!);
         whale.SetSpirit(new SpiritAsset(art, "", 50, 0, 0, "tide", Illustrated: true));
         whale.Show();
@@ -125,13 +125,23 @@ internal static class PetInteractionChecks
             ((TextBlock)whale.FindName("NoteKicker")).Text != CompanionActionPresets.All[^1].Title)
             throw new InvalidDataException("鲸鲸动作预设没有展示配套的小剧场气泡。");
         var breeze = CompanionActionPresets.Get(CompanionActionId.SeaBreeze);
-        whale.PlayAction(breeze, "该休息一下啦。");
+        whale.PlayAction(breeze with { DurationSeconds = 0.15 }, "该休息一下啦。");
         whale.UpdateLayout();
         if (((TextBlock)whale.FindName("NoteText")).Text != "该休息一下啦。" ||
             ((TextBlock)whale.FindName("NoteKicker")).Text != breeze.Title)
             throw new InvalidDataException("桌宠接口没有把自动问候与相应动作一起展示。");
-        whale.ShowNote(null);
+        // 让实际帧计时器收起气泡，确认下一次轮播前仍保留当前插画。
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.9) };
+        timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+        if (!whale.IsVisible || whale.ActivePreviewAction != CompanionActionId.SeaBreeze)
+            throw new InvalidDataException("气泡结束后鲸鲸提前退回了初始造型。");
         if (whale.Width != 280) throw new InvalidDataException("鲸鲸动作气泡没有正常收起。");
+        whale.PlayAction(CompanionActionPresets.Get(CompanionActionId.NightPatrol));
+        if (whale.ActivePreviewAction != CompanionActionId.NightPatrol)
+            throw new InvalidDataException("鲸鲸未能直接切换到下一张插画。");
         whale.React(PetExpression.Neutral, PetMotionCue.Breathe, false);
         whale.Close();
         var vrm = new VrmPetWindow();
