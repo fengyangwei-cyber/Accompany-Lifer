@@ -23,6 +23,8 @@ public partial class App : System.Windows.Application
             ? new PetWindow(targetFps, reducedMotion, autoCloseAfter)
             : new MainWindow();
 
+        if (startupWindow is PetWindow probe && e.Args.Contains("--check-whale"))
+            probe.CheckDefaultWhale();
         MainWindow = startupWindow;
         startupWindow.Show();
 

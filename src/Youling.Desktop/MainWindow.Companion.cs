@@ -388,7 +388,7 @@ public partial class MainWindow
             }
         }
         if (!CloudReady && !isPat)
-            local = new("云端未启用", "打开 云端设置即可连接对话。基础动作和本机控制仍可使用。", PetExpression.Caring, PetMotionCue.Breathe);
+            local = new("云端未启用", "当前是本机模式。请在右上角「云端设置」填写 DeepSeek API Key 并勾选启用。语音还需单独授权。", PetExpression.Caring, PetMotionCue.Breathe);
         if (_closed || current != _turnId) return;
         if (interactionCompleted) CharacterBondStore.Record(_spirit?.ArchetypeId);
         if (isPat)

@@ -10,6 +10,14 @@ namespace Youling.Desktop.Rendering;
 public sealed record SpiritAsset(byte[] Png, string Story, int FaceY, int Style, int Temperament,
     string ArchetypeId = "", string ModelFile = "", bool Illustrated = false, string Credit = "")
 {
+    internal static SpiritAsset DefaultWhale()
+    {
+        var profile = Integration.ArchetypeCatalog.Find("tide")
+            ?? throw new InvalidDataException("内置鲸鲸角色缺失。");
+        return new(SkiaPetRenderer.DefaultWhalePng(), profile.Story, profile.FaceY,
+            profile.Style, profile.Temperament, profile.Id, Illustrated: true);
+    }
+
     private static string Location => Path.Combine(CloudPreferences.DirectoryPath, "spirit.json");
     public void Save() => CloudPreferences.Write(Location, JsonSerializer.SerializeToUtf8Bytes(this));
     public static void Reset() => File.Delete(Location);

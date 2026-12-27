@@ -19,6 +19,7 @@ internal static class ArchetypeArtwork
             using var atlas = SKBitmap.Decode(stream);
             for (int i = 0; i < 4; i++)
             {
+                if (Keys[first + i] == "tide") continue; // 鲸鲸只使用和游戏共用的动作图。
                 var split = first switch { 0 => 618, 4 => 634, _ => atlas.Height / 2 };
                 int left = i % 2 * (atlas.Width / 2), top = i < 2 ? 0 : split;
                 int bottom = i >= 2 ? atlas.Height : split;
@@ -30,41 +31,7 @@ internal static class ArchetypeArtwork
                 result.Add(Keys[first + i], data.ToArray());
             }
         }
-        // A user-supplied local skin stays outside the distributed application.
-        var local = System.IO.Path.Combine(Youling.Gateway.Protocol.CloudPreferences.DirectoryPath, "fisharchive-q.png");
-        try
-        {
-            if (System.IO.File.Exists(local) && new System.IO.FileInfo(local).Length < 4000000)
-            {
-                using var picture = SKBitmap.Decode(local);
-                if (picture is { Width: 373, Height: 452 })
-                {
-                    // Only key out black connected to the outside of this sticker's white contour.
-                    var pixels = picture.Pixels;
-                    Queue<int> edge = new();
-                    void Visit(int index)
-                    {
-                        var p = pixels[index];
-                        if (p.Alpha == 0 || Math.Max(p.Red, Math.Max(p.Green, p.Blue)) > 95) return;
-                        pixels[index] = SKColors.Transparent;
-                        edge.Enqueue(index);
-                    }
-                    Visit(0);
-                    while (edge.TryDequeue(out var index))
-                    {
-                        if (index % picture.Width > 0) Visit(index - 1);
-                        if (index % picture.Width < picture.Width - 1) Visit(index + 1);
-                        if (index >= picture.Width) Visit(index - picture.Width);
-                        if (index + picture.Width < pixels.Length) Visit(index + picture.Width);
-                    }
-                    using var surface = new SKBitmap(picture.Width, picture.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
-                    surface.Pixels = pixels;
-                    using var png = surface.Encode(SKEncodedImageFormat.Png, 100);
-                    result["tide"] = png.ToArray();
-                }
-            }
-        }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException) { }
+        result["tide"] = SkiaPetRenderer.DefaultWhalePng();
         return result;
     }
 }

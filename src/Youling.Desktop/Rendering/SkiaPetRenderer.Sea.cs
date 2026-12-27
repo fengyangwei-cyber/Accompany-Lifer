@@ -98,6 +98,18 @@ public sealed partial class SkiaPetRenderer
     internal bool PreviewDance { get; set; }
     internal CompanionActionId PreviewAction { get; set; }
     public bool MusicPlaying { get; set; }
+    internal static byte[] DefaultWhalePng()
+    {
+        var (atlas, source) = PoseFrame(CompanionActionId.None, 0);
+        if (atlas == null) throw new InvalidDataException("缺少鲸鲸动作图。");
+        using var bitmap = new SKBitmap((int)source.Width, (int)source.Height);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.Transparent);
+        canvas.DrawImage(atlas, source, SKRect.Create(source.Width, source.Height), new SKSamplingOptions(SKFilterMode.Linear));
+        using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
     internal static bool HasWhalePoses => WhalePoses.Value != null;
 
     private bool DrawSea(SKCanvas c, SKBitmap body, SpiritAsset asset)

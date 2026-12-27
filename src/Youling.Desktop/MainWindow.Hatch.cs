@@ -9,12 +9,15 @@ public partial class MainWindow
     private SpiritAsset? _spirit;
     private void LoadSpirit()
     {
-        _spirit = SpiritAsset.Load();
-        if (_spirit?.ArchetypeId == "tide" && ArchetypeCatalog.Find("tide") is { } whale)
-            _spirit = _spirit with { Png = ArchetypeArtwork.Render(whale), Illustrated = true };
+        var saved = SpiritAsset.Load();
+        _spirit = saved ?? SpiritAsset.DefaultWhale();
+        if ((saved == null || saved.ArchetypeId == "tide") && _preferences.Name is "小绒" or "提灯鲸娘" or "鲸鱼娘")
+            _preferences = _preferences with { Name = "鲸鲸" };
+        if (saved?.ArchetypeId == "tide")
+            _spirit = saved with { Png = SkiaPetRenderer.DefaultWhalePng(), Illustrated = true, ModelFile = "" };
         _portrait?.SetSpirit(_spirit);
         _petProbe?.SetSpirit(_spirit);
-        HatchButton.Content = _spirit == null ? "挑选物灵" : "更换物灵";
+        HatchButton.Content = "更换物灵";
     }
 
     private void Hatch_Click(object sender, RoutedEventArgs e)

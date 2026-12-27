@@ -402,7 +402,7 @@ internal partial class HatchWindow : Window
 
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
-        if (WpfMessageBox.Show(this,"移除当前物灵图片与故事，恢复布偶？记忆和日记保留。","鲸鲸在场",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        if (WpfMessageBox.Show(this,"移除当前物灵图片与故事，恢复鲸鲸形象？记忆和日记保留。","鲸鲸在场",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try { SpiritAsset.Reset(); DialogResult = true; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Status.Text = "无法移除，请检查存储权限。"; }
     }

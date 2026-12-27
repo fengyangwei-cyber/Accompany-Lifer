@@ -218,6 +218,19 @@ public partial class PetWindow : Window, ICompanionPetWindow
         Width = PetWidth;
         _bubbleVisible = false;
     }
+    internal void CheckDefaultWhale()
+    {
+        SetSpirit(SpiritAsset.DefaultWhale());
+        if (_gestures.Items.Count < 10 || !SkiaPetRenderer.HasWhalePoses)
+            throw new InvalidDataException("鲸鲸小剧场资源不完整。");
+        _renderer.Render(.35f);
+        var surface = (System.Windows.Media.Imaging.BitmapSource)_renderer.Surface;
+        var pixels = new byte[surface.PixelWidth * surface.PixelHeight * 4];
+        surface.CopyPixels(pixels, surface.PixelWidth * 4, 0);
+        if (Enumerable.Range(0, pixels.Length / 4).Count(i => pixels[i * 4 + 3] > 100) < 3000)
+            throw new InvalidDataException("鲸鲸默认形象为空。");
+    }
+
     public void SetSpirit(SpiritAsset? asset)
     {
         _spirit = asset;

@@ -44,6 +44,10 @@ internal static class ArchetypeChecks
                 File.WriteAllBytes(path, png);
                 Console.WriteLine($"{profile.Name}: {png.Length} bytes, {opaque} visible pixels");
             }
+            var whale = ArchetypeCatalog.Match("鲸鲸");
+            if (new CompanionPreferences().Name != "鲸鲸" || whale.Name != "鲸鲸" ||
+                !ArchetypeArtwork.Render(whale).SequenceEqual(SpiritAsset.DefaultWhale().Png))
+                throw new InvalidDataException("图库与首启鲸鲸形象不一致");
             if (ArchetypeCatalog.Match("蓝色大肥鱼鲸鱼娘").Id != "tide")
                 throw new InvalidDataException("拟人形象匹配失败");
             if (MusicRequest.Parse("帮我放音乐") != new MusicRequest(MusicAction.Play)

@@ -130,7 +130,7 @@ internal static class GalleryChecks
                 Capture(hatch, Path.Combine(directory, "hatch.png"));
                 ((Button)hatch.FindName("ArtButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 ((ComboBox)hatch.FindName("Persona")).SelectedIndex = 1;
-                if (((Button)hatch.FindName("Save")).IsEnabled || ((TextBox)hatch.FindName("PetName")).Text != "鲸鱼娘")
+                if (((Button)hatch.FindName("Save")).IsEnabled || ((TextBox)hatch.FindName("PetName")).Text != "鲸鲸")
                     throw new InvalidDataException("立绘与角色画廊状态混用");
                 await Task.Delay(150);
                 Capture(hatch, Path.Combine(directory, "art.png"));

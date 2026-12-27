@@ -199,8 +199,7 @@ public partial class MainWindow : Window
             InitializeCompanion();
             UpdateControlStatus();
             if (_petProbe == null && _spirit?.ArchetypeId == "tide" && !_paused &&
-                Environment.GetEnvironmentVariable("YOULING_VERIFY") != "1" &&
-                System.IO.File.Exists(System.IO.Path.Combine(Youling.Gateway.Protocol.CloudPreferences.DirectoryPath, "fisharchive-q.png")))
+                Environment.GetEnvironmentVariable("YOULING_VERIFY") != "1")
                 OpenPetProbe_Click(this, new RoutedEventArgs());
             _ = RefreshPrivacyAsync();
             var ticks = 0;

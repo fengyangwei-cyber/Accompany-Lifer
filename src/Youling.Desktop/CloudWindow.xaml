@@ -6,7 +6,7 @@
  <ScrollViewer VerticalScrollBarVisibility="Auto">
  <StackPanel Margin="24">
   <TextBlock Text="云端服务" FontSize="24" FontWeight="Bold"/>
-  <TextBlock Text="对话、视觉、语音识别与合成   ·   按官方 API 使用量计费" Foreground="#52716A" Margin="0,5,0,16"/>
+  <TextBlock Text="AI 对话、看屏和共读讨论需自备 DeepSeek API Key。语音需另勾下方授权。按 API 用量计费。" TextWrapping="Wrap" Foreground="#52716A" Margin="0,5,0,16"/>
   <Border Background="#FFFFFF" BorderBrush="#E2E7F1" BorderThickness="1" CornerRadius="16" Padding="18">
    <StackPanel>
     <CheckBox x:Name="Enable" Content="启用云端服务   ·   默认 DeepSeek" FontWeight="Bold"/>

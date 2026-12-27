@@ -108,7 +108,7 @@
    <DockPanel>
     <Button DockPanel.Dock="Right" x:Name="Save" Content="带到桌面" Style="{StaticResource Primary}" Click="Save_Click" Padding="20,9"/>
     <Button DockPanel.Dock="Right" Margin="0,0,8,0" Content="取消" IsCancel="True"/>
-    <Button x:Name="Reset" HorizontalAlignment="Left" Content="恢复默认布偶" Click="Reset_Click"/>
+    <Button x:Name="Reset" HorizontalAlignment="Left" Content="恢复默认鲸鲸" Click="Reset_Click"/>
    </DockPanel>
   </Border>
  </Grid>

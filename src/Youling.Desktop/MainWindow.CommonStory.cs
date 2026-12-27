@@ -69,7 +69,7 @@ public partial class MainWindow
         if (options == null)
         {
             ShowReply(_preferences.Name,
-                "还没有连接游戏窗口。请从《鲸鲸在场》的「Start-CommonStory.ps1」进入共同故事；它会单独打开游戏浏览器，不需要改动游戏代码。",
+                "还没有连接游戏窗口。请先退出桌宠，再双击「01 一起开店.cmd」。源码版请运行 Start-CommonStory.ps1。",
                 false);
             return;
         }

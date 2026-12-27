@@ -26,8 +26,8 @@ internal static class ArchetypeCatalog
 {
     public static IReadOnlyList<ArchetypeProfile> All { get; } =
     [
-        new("tide", "提灯鲸娘", "爱吃白饭，夜里提着灯，陪你收好今天的尾巴。",
-            ["鲸鱼娘", "鲸娘", "蓝色大肥鱼", "提灯鲸娘", "DeepSeek娘"],
+        new("tide", "鲸鲸", "白天陪你守着桌面，夜里和你一起听旧物说话。",
+            ["鲸鱼娘", "鲸娘", "蓝色大肥鱼", "鲸鲸"],
             "来自蓝色海湾的勘测员，喜欢白饭和海风。慢热，会善意吐槽。对方熬夜时记住他在忙什么，先关心进度，陪他找一个小收尾，不反复催睡。",
             1, 1, 50, SKColors.Blue, SKColors.Gold, SKColors.Navy, "星晓 · 自然女声"),
         new("ivory", "白龙司书", "守着云端图书馆，擅长把纠结的事一件件理清。",
