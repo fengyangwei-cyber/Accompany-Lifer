@@ -1,0 +1,80 @@
+body:has(#room) { background:#080f15; color:#f7eeda; }
+#room {
+  --honey:#efc787;
+  width:min(100%,1680px); margin:auto; min-height:100svh;
+  background:radial-gradient(ellipse at 15% 35%,#162a35,transparent 65%),#0a1118;
+  font-family:var(--font-serif);
+}
+#room :where(header,.brand,.options,.options span,.pager,.rail,footer,#play) {display:flex;align-items:center}
+#room :is(header,.shelf,footer){margin-inline:5%}
+#room header {height:clamp(66px,9vh,92px);justify-content:space-between}
+#room button {background:none;border:0;color:inherit;padding:0;font:inherit;cursor:pointer}
+#room button:focus-visible {outline:2px solid var(--honey);outline-offset:5px}
+#room svg {width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#room .brand {font-size:clamp(17px,1.55vw,24px);font-weight:600;letter-spacing:.14em}
+#room .brand svg {width:38px;height:38px;margin-right:13px;color:var(--honey);transform:rotate(-12deg)}
+#room .brand span {color:var(--honey);font:14px var(--font-sans);border-left:1px solid #d6ba844f;margin-left:20px;padding-left:20px;letter-spacing:.2em}
+#room .options {gap:26px;color:#bdc8cc;font:13px var(--font-sans)}
+#room .options span {gap:9px}
+#room #full {display:grid;place-items:center;width:36px;height:36px}
+#room #full:hover {color:var(--honey)}
+#room .poster {height:clamp(360px,51svh,720px);isolation:isolate;position:relative;overflow:hidden;background:#0a141e;display:flex;align-items:center}
+#room .painting {
+  position:absolute;right:0;top:50%;transform:translateY(-50%);
+  width:max(82%,min(92svh,1280px),646px);aspect-ratio:16/9;background-size:202% 202%;
+  z-index:-3;opacity:0;transition:opacity .65s ease;
+}
+#room .painting.active {opacity:1;z-index:-2}
+#room .poster::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,#0b161f 1%,#0b161ffa 18%,#0b161fcc 33%,#0b161f0a 68%),
+    linear-gradient(0deg,#0b121be6,transparent 29%,transparent 84%,#050e1926);
+  border-block:1px solid #efc78730;
+}
+#room .copy {padding:0 6%;text-shadow:0 2px 15px #0008}
+#room .case {display:flex;align-items:center;color:var(--honey);font-size:clamp(13px,1.07vw,17px);letter-spacing:.14em}
+#room .case::before {content:"";width:32px;height:1px;background:var(--honey);margin-right:14px}
+#room h1 {font:normal clamp(54px,6vw,98px)/1.3 var(--font-serif);letter-spacing:.13em;margin:14px 0 12px}
+#room #quote {font-size:clamp(15px,1.32vw,22px);line-height:1.9;letter-spacing:.06em;margin:0;color:#eadfcd;max-width:38vw}
+#room #play {gap:14px;margin-top:clamp(22px,4vh,50px);padding:13px 28px;border-radius:5px;background:linear-gradient(110deg,#f8db9f,#dfb373);color:#302414;font:bold 16px var(--font-serif);letter-spacing:.18em;box-shadow:0 5px 24px #0004;transition:transform .2s}
+#room #play svg {width:17px;fill:currentColor}
+#room #play:hover {transform:translateY(-2px);filter:brightness(1.1)}
+#room .pager {gap:15px;position:absolute;right:5%;bottom:7%;font:13px var(--font-mono);letter-spacing:.12em}
+#room .pager button {font:26px/1 Georgia;border:1px solid #fff7;border-radius:50%;width:38px;height:38px;background:#08131c77;padding-bottom:4px}
+#room .pager button:hover {background:#17222e;color:var(--honey)}
+#room .rail {margin:clamp(18px,3vh,38px) 0 16px;gap:18px}
+#room h2 {font:normal 21px var(--font-serif);letter-spacing:.16em;margin:0}
+#room .rail i {height:1px;flex:1;background:linear-gradient(90deg,#cfab7166,#cfab711a)}
+#room .rail span,#room footer {color:#a4b2bd;font:13px/1.6 var(--font-sans);letter-spacing:.05em}
+#room #choices {display:grid;grid-template-columns:repeat(6,1fr);gap:clamp(12px,1.4vw,24px)}
+#room #choices button {color:#c7c8c6;font-size:clamp(13px,1.08vw,18px);text-align:left;transition:color .2s}
+#room .thumb {display:block;position:relative;aspect-ratio:1.78;background-size:202% 202%;border-radius:4px;margin-bottom:10px;opacity:.74;transition:opacity .25s,transform .25s}
+#room .thumb small {position:absolute;top:0;left:0;padding:3px 8px;background:#071018bf;font:12px/1.4 var(--font-mono);color:#fff;border-radius:4px 0}
+#room #choices :is([aria-pressed=true],button:hover) {color:var(--honey)}
+#room #choices :is([aria-pressed=true],button:hover) .thumb {opacity:1}
+#room #choices button:hover .thumb {transform:translateY(-3px)}
+#room [aria-pressed=true] .thumb {outline:2px solid var(--honey);outline-offset:3px}
+#room [aria-pressed=true] small {background:var(--honey);color:#241a0e}
+#room footer {margin-top:clamp(20px,3vh,38px);padding:16px 0 22px;border-top:1px solid #ffffff17;flex-wrap:wrap}
+#room footer small {margin-left:auto;font-size:12px}
+#room .divider {padding:0 8px}
+@media(max-width:1000px) {
+  #room #choices {grid-template-columns:repeat(3,1fr);gap:16px}
+  #room .poster {height:clamp(360px,44svh,510px)}
+  #room .painting {width:max(90%,78svh);right:-8%}
+}
+@media(max-width:680px) {
+  #room .options span,#room .brand span,#room footer small {display:none}
+  #room .poster {height:440px;align-items:end}
+  #room .painting {width:100%;top:0;right:0;transform:none}
+  #room .poster::before {background:linear-gradient(0deg,#0c1720 0%,#0c1720 48%,transparent 80%)}
+  #room .copy {padding-bottom:24px}
+  #room h1 {font-size:40px;margin:6px 0}
+  #room #quote {max-width:90vw;font-size:14px}
+  #room #play {font-size:14px;padding:12px 18px}
+  #room .pager {bottom:27px;gap:8px}
+  #room .pager button {width:32px;height:32px}
+  #room #choices {grid-template-columns:repeat(2,1fr)}
+  #room footer {font-size:12px}
+}
+@media(prefers-reduced-motion:reduce) {#room * {transition:none !important}}

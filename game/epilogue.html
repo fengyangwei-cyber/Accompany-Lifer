@@ -4,21 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>偏向你的伞 · 尾声试映</title>
-<style>
-body{margin:0;background:#0d171c;color:#fff5dc;font-family:serif}
-main{max-width:740px;margin:10vh auto;padding:6vw}
-main h1{font:normal 40px serif;letter-spacing:.15em}
-main p{color:#c3b9a8;line-height:1.9}
-main button{padding:16px 24px;background:#192a31;color:#f6d59e;border:1px solid #a68b5e66;margin:6px;border-radius:3px;font:18px serif;cursor:pointer}
-main button:hover{background:#34515d}
-</style>
 </head>
 <body>
-<main>
-<p>万物告白事务所　 /　 第一案</p>
-<h1>偏向你的伞</h1>
-<p>尾声试映 · 含剧透，不读取或改写存档。建议戴上耳机。<br>画面会自动向前。遇到金色提示，请亲手回应。</p>
-<div id="choices"></div>
+<main id="room">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 24Q6 7 24 7Q42 7 44 24Q38 19 33 24Q24 19 15 24Q10 19 4 24ZM15 24Q16 11 24 7Q32 11 33 24M24 4V7M24 22V38a5 5 0 0 1-10 0M7 29l-2 5M37 29l-2 5M42 33l-2 5"/></svg>
+      万物告白事务所 <span>尾声试映</span>
+    </div>
+    <div class="options">
+      <span><svg viewBox="0 0 24 24"><path d="M3 16v-4a9 9 0 0 1 18 0v4M3 13h4v8H5q-2 0-2-2zM21 13h-4v8h2q2 0 2-2z"/></svg>建议佩戴耳机</span>
+      <button id="full" aria-label="全屏" title="全屏"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+    </div>
+  </header>
+  <section class="poster" aria-label="尾声预览">
+    <div class="painting"></div><div class="painting"></div>
+    <div class="copy" aria-live="polite">
+      <div class="case">第一案 <i></i> 偏向你的伞</div>
+      <h1></h1>
+      <p id="quote"></p>
+      <button id="play"><svg viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></svg>开始放映</button>
+    </div>
+    <div class="pager"><button id="prev" aria-label="上一段">‹</button><span id="count"></span><button id="next" aria-label="下一段">›</button></div>
+  </section>
+  <section class="shelf">
+    <div class="rail"><h2>挑选尾声</h2><i></i><span>六段故事 · 含剧透</span></div>
+    <div id="choices"></div>
+  </section>
+  <footer><span class="jingjing-badge"></span>鲸鲸的放映提示<span class="divider"> · </span>遇到金色提示时，等你亲手回应。<small>试映不影响游戏存档</small></footer>
 </main>
 <div id="film"></div>
 <script type="module">
@@ -30,27 +43,79 @@ import {getEndingContent} from './src/systems/content/endingCatalog'
 import './src/app/styles/tokens.css'
 import './src/app/styles/base.css'
 import './src/app/styles/jingjing.css'
+import './src/app/styles/screening.css'
+import a from './assets/images/epilogue.webp'
+import b from './assets/images/memory.webp'
 const choices = [
-  ['ending_03','standard','雨停以后'],
-  ['ending_01','informed','雨里照旧 · 挽住'],
-  ['ending_01','unknowing','雨里照旧 · 回头'],
-  ['ending_02_b1','b1','这次没去 · 轻声'],
-  ['ending_02_b2','b2','这次没去 · 两碗汤'],
-  ['ending_04','standard','未送达'],
+  ['ending_03','standard','雨停以后','',a,0,1,'雨停了好一会儿，谁也没想起来收伞。'],
+  ['ending_01','informed','雨里照旧','挽住',b,1,0,'下一级台阶，两个人的脚步声叠在了一起。'],
+  ['ending_01','unknowing','雨里照旧','回头',a,0,0,'那把伞，又悄悄往她那边歪了一点。'],
+  ['ending_02_b1','b1','这次没去','轻声',a,1,0,'她替他掖了掖毯角。他闭着眼，轻轻应了一声。'],
+  ['ending_02_b2','b2','这次没去','两碗汤',b,0,1,'那句没说出口的话，还在灶上温着。'],
+  ['ending_04','standard','未送达','',a,1,1,'门口这盏灯，能不能晚一点关？'],
 ]
-for (const [ending_id,variant,label] of choices) {
-  const b=document.createElement('button')
-  b.textContent=label
-  b.onclick=()=>{
-    document.querySelector('main').hidden=true
-    const router=createRouter({history:createMemoryHistory(),routes:[{path:'/',component:{}}]})
-    const app=createApp({render:()=>h(EpilogueFilm,{
-      result:{ending_id,variant}, title:getEndingContent(ending_id).title, preview:true,
-      onRecord:()=>location.reload(),
-    })})
-    app.use(createPinia()).use(router).mount('#film')
+const $ = selector => document.querySelector(selector)
+const layers = [...document.querySelectorAll('.painting')]
+let current = -1, front = 0
+function art(el, row) {
+  el.style.backgroundImage = 'url("' + row[4] + '")'
+  el.style.backgroundPosition = (row[5] ? '99.6%' : '.4%') + ' ' + (row[6] ? '99.6%' : '.4%')
+}
+function choose(n) {
+  const index = (n + choices.length) % choices.length
+  if (index === current) return
+  current = index
+  history.replaceState(null, '', '#'+(index+1))
+  const row = choices[index]
+  front = 1-front
+  art(layers[front], row)
+  layers.forEach((el,i)=>el.classList.toggle('active',i===front))
+  $('h1').textContent = row[2]
+  $('.case').textContent = '第一案　／　偏向你的伞' + (row[3] ? '　·　' + row[3] : '')
+  $('#quote').textContent = row[7]
+  $('#count').textContent = '0' + (index+1) + '  /  06'
+  Array.from($('#choices').children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)))
+}
+choices.forEach((row,i)=>{
+  const button = document.createElement('button')
+  const frame = document.createElement('span')
+  frame.className='thumb'
+  art(frame,row)
+  const number=document.createElement('small')
+  number.textContent='0'+(i+1)
+  frame.append(number)
+  button.append(frame,row[2]+(row[3]?' · '+row[3]:''))
+  button.onclick=()=>choose(i)
+  $('#choices').append(button)
+})
+const initial = Number(location.hash.slice(1))
+choose(Number.isInteger(initial) && initial>=1 && initial<=6 ? initial-1 : 0)
+$('#prev').onclick=()=>choose(current-1)
+$('#next').onclick=()=>choose(current+1)
+$('#full').onclick=()=>document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+document.addEventListener('fullscreenchange',()=>{
+  const label=document.fullscreenElement?'退出全屏':'全屏'
+  $('#full').title=label
+  $('#full').setAttribute('aria-label',label)
+})
+document.addEventListener('keydown',e=>{
+  if ($('#room').hidden || e.altKey || e.ctrlKey || e.metaKey) return
+  if (e.key==='ArrowRight' || e.key==='ArrowLeft') {
+    e.preventDefault()
+    choose(current+(e.key==='ArrowRight'?1:-1))
+    $('#choices').children[current].focus({preventScroll:true})
   }
-  document.querySelector('#choices').append(b)
+})
+const pinia=createPinia()
+const router=createRouter({history:createMemoryHistory(),routes:[{path:'/',component:{}}]})
+const filmApp=createApp({render:()=>h(EpilogueFilm,{
+  result:{ending_id:choices[current][0],variant:choices[current][1]},
+  title:getEndingContent(choices[current][0]).title, preview:true,
+  onRecord:()=>location.reload(),
+})})
+$('#play').onclick=()=>{
+  $('#room').hidden=true
+  filmApp.use(pinia).use(router).mount('#film')
 }
 </script>
 </body>
