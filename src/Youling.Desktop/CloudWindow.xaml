@@ -28,7 +28,8 @@
     <CheckBox x:Name="Speech" Margin="0,16,0,0" Content="允许使用 DeepSeek 云端语音识别与朗读" FontWeight="SemiBold"/>
     <TextBlock Text="听写会把这一个短句的音频发送给 DeepSeek 转写；朗读会把回复文字发送给 DeepSeek 合成。共用当前 API Key 和次数上限。" TextWrapping="Wrap" LineHeight="19" FontSize="12" Foreground="#55746B" Margin="0,5,0,0"/>
     <CheckBox x:Name="Voice" Margin="0,12,0,0" Content="连续对话时自动发送转写文字给所选聊天服务"/>
-    <CheckBox x:Name="Memory" Margin="0,10,0,0" Content="允许在本机加密保存对话自述要点，并附带相关普通记忆（最多两条）"/>
+    <TextBlock Text="开启后，本机记忆册会保存聊天和互动摘要，包括离线棋局、剧场及创建的文件位置。云端聊天会附带相关普通记忆。可随时关闭或删除。" TextWrapping="Wrap" FontSize="12" Margin="0,10,0,0"/>
+    <CheckBox x:Name="Memory" Margin="0,10,0,0" Content="开启共同记忆（本机保存互动，可在「记忆与日记」管理）"/>
    </StackPanel>
   </Border>
   <Border Background="#FFFFFF" BorderBrush="#E2E7F1" BorderThickness="1" CornerRadius="16" Padding="18" Margin="0,12,0,0">

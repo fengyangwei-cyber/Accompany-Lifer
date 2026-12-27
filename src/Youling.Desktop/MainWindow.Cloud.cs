@@ -93,27 +93,48 @@ public partial class MainWindow
             var service = new CompanionMemoryService(new SqliteMemoryStore(path));
             var records = await service.ListForUserAsync(MemoryJournalWindow.LocalPetId, token);
             var matches = MemoryPromptSelector.Select(records, message, now: DateTimeOffset.UtcNow);
-            var recentShared = records
-                .Where(record => record.SourceKind == MemorySourceKind.SharedActivity &&
-                    record.Sensitivity == MemorySensitivity.Ordinary && !record.MentionDisabled)
-                .OrderByDescending(record => record.CreatedAt)
-                .Take(3)
+            var recentShared = SharedExperienceRecall.Select(records, message, DateTimeOffset.Now)
                 .Select(record =>
                 {
                     var content = record.Content.Length > 150 ? record.Content[..150] + "…" : record.Content;
-                    return "我们一起经历过：" + record.Title + " · " + content;
+                    return $"共同经历（{record.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm}，记录中的我指用户）：" +
+                        record.Title + " · " + content;
                 });
-            return string.Join(" / ", new[] { continuity, string.Join(" / ", recentShared) }
-                .Concat(matches).Where(s => !string.IsNullOrWhiteSpace(s)));
+            return string.Join(" / ", recentShared.Concat(matches).Append(continuity)
+                .Where(s => !string.IsNullOrWhiteSpace(s)));
         }
         catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
         { return continuity.Length == 0 ? null : continuity; }
     }
 
+    private bool MemoryEnabled => _cloud.AllowMemory && Environment.GetEnvironmentVariable("YOULING_VERIFY") != "1";
+
+    private async Task<string?> RecallSharedAsync(string text)
+    {
+        if (!SharedExperienceRecall.IsQuestion(text)) return null;
+        if (!MemoryEnabled) return "共同记忆还没开启。你可以在「云端设置」勾选记忆并保存，我会从那时开始记。";
+        try
+        {
+            var path = Path.Combine(CloudPreferences.DirectoryPath, "memories.db");
+            if (File.Exists(path))
+            {
+                var service = new CompanionMemoryService(new SqliteMemoryStore(path));
+                var records = await service.ListForUserAsync(MemoryJournalWindow.LocalPetId);
+                var answer = SharedExperienceRecall.Answer(records, text, DateTimeOffset.Now);
+                if (answer != null) return answer;
+            }
+            return "这件事我还没找到可以提起的记录。你可以打开「记忆与日记」看看，或者再告诉我一个细节。";
+        }
+        catch (Exception ex) when (ex is IOException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
+        {
+            return "暂时打不开本机记忆册，请检查存储权限，稍后再试。";
+        }
+    }
+
     private async Task RememberInteractionAsync(string message, CancellationToken token,
         string? companionReply = null, string? title = null, string? sourceReference = null)
     {
-        if (!CloudReady || !_cloud.AllowMemory || Environment.GetEnvironmentVariable("YOULING_VERIFY") == "1")
+        if (!MemoryEnabled)
             return;
         try
         {
@@ -130,13 +151,14 @@ public partial class MainWindow
                 DateTimeOffset.UtcNow, token);
         }
         catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException
-            or UnauthorizedAccessException or OperationCanceledException) { }
+            or UnauthorizedAccessException or OperationCanceledException)
+        { if (!_closed && !token.IsCancellationRequested) Feedback.Text = "本次互动未写入记忆册，请检查存储空间和权限。"; }
     }
 
     private async Task RememberSharedMomentAsync(string title, string content,
         string sourceReference, CancellationToken token = default)
     {
-        if (!CloudReady || !_cloud.AllowMemory || Environment.GetEnvironmentVariable("YOULING_VERIFY") == "1")
+        if (!MemoryEnabled)
             return;
         try
         {
@@ -147,7 +169,8 @@ public partial class MainWindow
                 title, content, sourceReference, DateTimeOffset.UtcNow, token);
         }
         catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException
-            or UnauthorizedAccessException or OperationCanceledException) { }
+            or UnauthorizedAccessException or OperationCanceledException)
+        { if (!_closed && !token.IsCancellationRequested) Feedback.Text = "本次经历未保存，请检查存储空间和权限。"; }
     }
 
     private void Scene_Click(object sender, RoutedEventArgs e)
@@ -397,7 +420,10 @@ public partial class MainWindow
             {
                 var (answer, summary) = SplitLookReply(result);
                 if (_cloud.AllowMemory && summary.Length > 0)
+                {
                     _activityMemory.Record(sample.Scene, summary, "", DateTimeOffset.Now);
+                    if (MemoryEnabled) _ = RememberObservedActivityAsync(sample.Scene, summary, DateTimeOffset.Now);
+                }
                 HoldRecentLookForVoice(jpeg);
                 ShowReply(_preferences.Name, answer);
                 SpeakCompanionReply(answer);

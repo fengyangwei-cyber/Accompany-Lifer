@@ -63,6 +63,9 @@ else:
     print('未找到可选照片抠图模型，需此功能请先运行 Install-YoulingModel.ps1。')
 
 shutil.copy2('tools/体验指南.txt', out / '00 请先读我.txt')
+clips = sorted((Path('src/Youling.Desktop/Assets/theater')).glob('*.mp3'))
+if len(clips) != 10 or any((d / 'Desktop/Assets/theater' / clip.name).read_bytes() != clip.read_bytes() for clip in clips):
+    raise ValueError('小剧场配音缺失或与源文件不一致')
 stage.cleanup()
 env = dict(os.environ, DOTNET_ROOT=str((d / 'runtime').resolve()), DOTNET_ROOT_X64=str((d / 'runtime').resolve()))
 subprocess.run([d / 'runtime/dotnet.exe', d / 'StoryHost/StoryHost.dll', 'check'], env=env, check=True)

@@ -140,7 +140,10 @@ public partial class MainWindow
             if (!Active()) return;
             var (answer, summary) = SplitLookReply(result);
             if (_cloud.AllowMemory && summary.Length > 0)
+            {
                 _activityMemory.Record(sample.Scene, summary, "", DateTimeOffset.Now);
+                if (MemoryEnabled) _ = RememberObservedActivityAsync(sample.Scene, summary, DateTimeOffset.Now);
+            }
             HoldRecentLookForVoice(image);
             Reply(answer);
         }

@@ -39,9 +39,20 @@ public partial class MainWindow
             _dismissAt = 0;
             return;
         }
+        // Show the growing first phrase even before the first stable punctuation.
+        if (_streamingPhrases && _shown == 0 && _phrases.Count == 0)
+        {
+            _petProbe.ShowNote(text);
+            _dismissAt = 0;
+            return;
+        }
         AdvancePhrase();
         if (completed && _shown >= _phrases.Count) _dismissAt = Environment.TickCount64 + 18000;
     }
+
+    private static int PhraseDuration(string text, bool spoken) => spoken
+        ? Math.Clamp(100 + text.Length * 145, 650, 8500)
+        : Math.Clamp(420 + text.Length * 150, 1450, 12500);
 
     private void AdvancePhrase()
     {
@@ -51,7 +62,7 @@ public partial class MainWindow
         if (_shown > 0 && (now < _nextPhrase || _prompt != null && !_speakingNow)) return;
         var line = _phrases[_shown++];
         _petProbe.ShowNote(line);
-        _nextPhrase = now + Math.Clamp(420 + line.Length * (_prompt != null ? 205 : 150), 1450, 12500);
+        _nextPhrase = now + PhraseDuration(line, _prompt != null);
         _dismissAt = _nextPhrase + 14000;
     }
 }

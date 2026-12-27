@@ -383,16 +383,17 @@ public partial class MainWindow
         }
     }
 
-    private async Task PlayAndWaitAsync(string path, CancellationToken token)
+    private async Task PlayAndWaitAsync(string path, CancellationToken token, bool temporary = true)
     {
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         MediaPlayer? player = null;
         await Dispatcher.InvokeAsync(() =>
         {
+            token.ThrowIfCancellationRequested();
             ReportAudioStarted();
             player = new MediaPlayer { Volume = _preferences.Volume / 100d };
             _player = player;
-            _speechFile = path;
+            _speechFile = temporary ? path : null;
             player.MediaEnded += (_, _) => finished.TrySetResult();
             player.MediaFailed += (_, _) => finished.TrySetException(
                 new InvalidOperationException("语音无法播放。"));
@@ -508,7 +509,7 @@ public partial class MainWindow
     {
         _speakingNow = speaking;
         if (speaking && _shown == 1 && _phrases.Count > 0)
-            _nextPhrase = Environment.TickCount64 + Math.Clamp(300 + _phrases[0].Length * 205, 1200, 12500);
+            _nextPhrase = Environment.TickCount64 + PhraseDuration(_phrases[0], true);
         _portrait?.SetSpeaking(speaking);
         _petProbe?.SetSpeaking(speaking);
         if (!speaking) _portrait?.Render(.35f);

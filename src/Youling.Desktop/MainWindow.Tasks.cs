@@ -20,11 +20,20 @@ public partial class MainWindow
     private readonly RecentForegroundTracker _recentForegrounds = new();
     private void Tasks_Click(object sender, RoutedEventArgs e) => OpenTasks();
 
+    private Task RememberDocumentAsync(CreatedDocument result)
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var location = profile.Length > 0 && result.Path.StartsWith(profile + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            ? "%USERPROFILE%" + result.Path[profile.Length..] : result.Path;
+        return RememberSharedMomentAsync("和鲸鲸一起完成文档",
+            $"已回读确认《{Path.GetFileName(result.Path)}》，共 {result.Characters} 字。保存位置：{location}", "create-document");
+    }
+
     private void OpenTasks(string draft = "", bool game = false)
     {
         if (_tasks == null)
         {
-            _tasks = new TaskDesk { MusicHandler = PlayMusicAsync };
+            _tasks = new TaskDesk { MusicHandler = PlayMusicAsync, DocumentSaved = RememberDocumentAsync };
             _tasks.GomokuRequested += () =>
             {
                 _tasks?.Close();
@@ -289,7 +298,8 @@ public partial class MainWindow
         CompanionActionPlan plan,
         string originalMessage,
         int current,
-        bool live)
+        bool live,
+        string? literal = null)
     {
         using var stop = new CancellationTokenSource(TimeSpan.FromMinutes(4));
         _operation = stop;
@@ -303,15 +313,16 @@ public partial class MainWindow
             var instruction = plan.Instruction.Length > 0 ? plan.Instruction : originalMessage;
             var result = await DocumentCreationService.CreateAsync(
                 instruction, format, plan.FileName, DateTimeOffset.Now, stop.Token,
-                outputDirectory: DocumentCreationService.ResolveOutputDirectory(originalMessage, instruction));
+                outputDirectory: DocumentCreationService.ResolveOutputDirectory(literal == null ? originalMessage : instruction, instruction),
+                literal: literal);
+            await RememberDocumentAsync(result);
             if (_closed || current != _turnId || stop.IsCancellationRequested) return;
             var response = $"已经生成 {result.Format.ToUpperInvariant()} 文档《{result.Title}》，共 {result.Characters} 字，并已回读确认。\n\n保存位置：{result.Path}";
             ShowReply(_preferences.Name, response);
             Pose(PetExpression.Happy, PetMotionCue.Play);
             _lastAction = Environment.TickCount64;
-            SpeakCompanionReply($"已经生成文档，保存在 {result.Path}", live);
-            await RememberInteractionAsync(instruction, stop.Token, response,
-                "和鲸鲸一起完成文档", "create-document");
+            SpeakCompanionReply("已经生成文档，保存位置发给你了。", live);
+
         }
         catch (OperationCanceledException)
         {
@@ -327,11 +338,16 @@ public partial class MainWindow
             }
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
-            or InvalidOperationException or System.ComponentModel.Win32Exception or ArgumentException)
+            or InvalidOperationException or System.ComponentModel.Win32Exception or ArgumentException or System.Net.Http.HttpRequestException)
         {
             if (!_closed && current == _turnId)
             {
-                ShowReply("文档没有生成", "没有写出完整且可验证的文件，可以稍后再试。", false);
+                ShowReply("文档没有生成", ex switch
+                {
+                    UnauthorizedAccessException => "无法写入该目录，请换到有权限的桌面或文档目录。",
+                    System.Net.Http.HttpRequestException => "没有连上生成服务。检查网络和 API 额度，或试试“在桌面创建 心愿.txt，内容：今天辛苦了”。",
+                    _ => "未能完成写入和回读。请检查文件名、可用空间与云端设置，或指定 TXT、MD、DOCX 文件名及正文。"
+                }, false);
                 Pose(PetExpression.Caring, PetMotionCue.Breathe);
             }
         }

@@ -84,6 +84,35 @@ public partial class MainWindow
         MarkTheaterPlayed(preset);
     }
 
+    private async void PlayTheaterVoice(CompanionActionPreset preset)
+    {
+        if (_closed || Frozen || _dictating) return;
+        var path = Path.Combine(AppContext.BaseDirectory, "Assets", "theater", preset.Key + ".mp3");
+        if (!File.Exists(path))
+        {
+            if (!SpeakCompanionReply(preset.Tagline, live: true))
+                Feedback.Text = "缺少小剧场配音，请完整解压安装包。";
+            return;
+        }
+        StopReading();
+        var serial = ++_speechSerial;
+        _prompt = new object();
+        _speechStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        _speechJob = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var token = _speechJob.Token;
+        UpdateActions();
+        string? error = null;
+        try
+        {
+            SetMouth(true);
+            await PlayAndWaitAsync(path, token, temporary: false);
+        }
+        catch (OperationCanceledException) { error = "小剧场配音已结束。"; }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        { error = "配音播放失败，请检查 Windows 媒体组件和音频输出。"; }
+        finally { if (!_closed && serial == _speechSerial) FinishSpeech(serial, error); }
+    }
+
     private void OnCompanionActionRequested(CompanionActionPreset preset)
     {
         if (_closed) return;
@@ -95,7 +124,7 @@ public partial class MainWindow
         _portrait?.Apply(preset.Expression, preset.Motion);
         _portrait?.Render(.35f);
         MarkTheaterPlayed(preset);
-        SpeakCompanionReply(line, live: true);
+        PlayTheaterVoice(preset);
         _ = RememberInteractionAsync("我点了「" + preset.Title + "」，请鲸鲸演给我看",
             CancellationToken.None, line, "鲸鲸的小剧场 · " + preset.Title,
             "theater:" + preset.Key);
@@ -150,7 +179,7 @@ public partial class MainWindow
         }
         PlayCompanionAction(preset, preset.Tagline);
         ShowReply(_preferences.Name, preset.Tagline);
-        SpeakCompanionReply(preset.Tagline, live: true);
+        PlayTheaterVoice(preset);
         _ = RememberInteractionAsync("我请鲸鲸表演「" + preset.Title + "」", CancellationToken.None,
             preset.Tagline, "鲸鲸的小剧场 · " + preset.Title, "theater:" + preset.Key);
         return true;
@@ -247,6 +276,8 @@ public partial class MainWindow
                 _scene = judgment.Scene;
                 sharing.ObserveScene(_scene, Environment.TickCount64);
             }
+            if (MemoryEnabled && judgment.Summary.Length > 0)
+                _ = RememberObservedActivityAsync(_scene, judgment.Summary, DateTimeOffset.Now);
             var done = sharing.Finished(Environment.TickCount64);
             if (done) StopScene();
             else

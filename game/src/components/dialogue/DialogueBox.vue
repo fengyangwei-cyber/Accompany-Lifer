@@ -6,6 +6,7 @@ import type {
   NarrationNode,
 } from '@/systems/narrative/sceneLoader'
 import {
+  hasVoiceover,
   playVoiceover,
   setVoiceoverVolume,
   stopVoiceover,
@@ -16,6 +17,7 @@ const props = defineProps<{
   node: DialogueNode | NarrationNode | MemoryNode
   /** 当前世界层，用于声音碎片等演出判定 */
   layer?: string
+  voiceBlocked?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -95,6 +97,7 @@ const fullText = computed(() => {
 
 const displayedText = ref('')
 const typing = ref(false)
+const voiced = ref(false)
 const TYPING_INTERVAL_MS = 28
 
 let timer: ReturnType<typeof setInterval> | null = null
@@ -152,16 +155,40 @@ defineExpose({ skipTyping })
 
 watch(
   [() => props.node, fullText],
-  ([node]) => {
-    startTyping()
+  ([node], _, onCleanup) => {
     stopVoiceover()
-    if (
-      node.type === 'dialogue' &&
-      settings.voiceEnabled &&
-      !settings.muted
-    ) {
-      playVoiceover(node.id, settings.voiceVolume)
+    voiced.value = node.type === 'dialogue' && hasVoiceover(node.id) &&
+      settings.voiceEnabled && !settings.muted && settings.voiceVolume > 0
+    if (!voiced.value) {
+      startTyping()
+      return
     }
+
+    // 本地音频可能立即播放。先绘制整句，幕间遮罩退场后再给浏览器一帧绘制时间。
+    finishTyping()
+    let frame = 0
+    let cancelled = false
+    const stopWaiting = watch(
+      () => [props.voiceBlocked, settings.muted, settings.voiceEnabled, settings.voiceVolume] as const,
+      ([blocked, muted, enabled, volume]) => {
+        if (muted || !enabled || volume <= 0) cancelled = true
+        if (blocked || cancelled || frame) return
+        frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(() => {
+            frame = 0
+            if (cancelled || props.voiceBlocked) return
+            cancelled = true
+            playVoiceover(node.id, settings.voiceVolume)
+          })
+        })
+      },
+      { immediate: true },
+    )
+    onCleanup(() => {
+      cancelled = true
+      stopWaiting()
+      if (frame) cancelAnimationFrame(frame)
+    })
   },
   { immediate: true },
 )
@@ -225,7 +252,7 @@ function handleClick() {
 
     <span v-if="variant === 'prop'" class="dialogue-box__prop-tag" aria-hidden="true">证物</span>
 
-    <div :key="node.id" class="dialogue-box__content">
+    <div :key="node.id" class="dialogue-box__content" :class="{ 'dialogue-box__content--voiced': voiced }">
       <template v-if="node.type === 'dialogue' && !isFragment">
         <p v-if="node.direction" class="dialogue-box__direction">{{ node.direction }}</p>
         <p class="dialogue-box__text dialogue-box__text--line">{{ displayedText }}</p>
@@ -472,6 +499,10 @@ function handleClick() {
   gap: 9px;
   min-height: 0;
   animation: dialogue-content-in 0.34s ease both;
+}
+
+.dialogue-box__content--voiced {
+  animation: none;
 }
 
 @keyframes dialogue-content-in {

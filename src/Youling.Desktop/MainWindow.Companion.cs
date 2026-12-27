@@ -235,6 +235,22 @@ public partial class MainWindow
             ShowReply(local.Title, local.Body);
             return;
         }
+        if (!_paused && DocumentCreationService.TryParseLiteral(message, out var document, out var literalBody))
+        {
+            StopLive();
+            await RunCreateDocumentAsync(document, message, current, live, literalBody);
+            return;
+        }
+        if (!_paused && await RecallSharedAsync(message) is { } recall)
+        {
+            if (_closed || current != _turnId) return;
+            _plannerLastMode = "chat";
+            ShowReply(_preferences.Name, recall);
+            Pose(PetExpression.Caring, PetMotionCue.Settle);
+            SpeakCompanionReply(recall, live);
+            return;
+        }
+        if (_closed || current != _turnId) return;
         if (action is SpokenAction.LookNow or SpokenAction.ConfirmLook)
         {
             _plannerLastMode = "action";
@@ -247,6 +263,7 @@ public partial class MainWindow
             Pose(PetExpression.Happy, PetMotionCue.Breathe);
             ShowReply(_preferences.Name, fact);
             SpeakCompanionReply(fact, live);
+            await RememberInteractionAsync(message, CancellationToken.None, fact, "日常问答", "daily");
             return;
         }
         if (_music.Parse(message) is { } request)
@@ -337,12 +354,13 @@ public partial class MainWindow
                             voiceStream = BeginSpeechStream();
                             shouldSpeak = false;
                         }
-                        if (voiceStream != null) FeedSpeechStream(voiceStream, partial);
-                        if (!_closed && operation == _operation && partial.Length - _streamLength >= 8)
+                        if (partial.Length > _streamLength && !string.IsNullOrWhiteSpace(partial) &&
+                            (_streamLength == 0 || voiceStream != null || partial.Length - _streamLength >= 8))
                         {
                             _streamLength = partial.Length;
                             ShowReply(_preferences.Name + " · 正在回复", partial, false, streaming: true);
                         }
+                        if (voiceStream != null) FeedSpeechStream(voiceStream, partial);
                     }, modeHint: modeNote);
                 if (operation != _operation || _closed)
                 {
@@ -353,6 +371,8 @@ public partial class MainWindow
                 if (shouldSpeak) voiceStream = BeginSpeechStream();
                 if (voiceStream != null)
                 {
+                    // Short replies may arrive without a progress callback.
+                    ShowReply(_preferences.Name, answer, streaming: true);
                     CompleteSpeechStream(voiceStream, answer);
                 }
                 interactionCompleted = true;
@@ -394,7 +414,8 @@ public partial class MainWindow
         if (isPat)
             _ = RememberInteractionAsync("我摸了摸鲸鲸", CancellationToken.None, local.Body,
                 "和鲸鲸贴贴", "pat");
-        ShowReply(local.Title, local.Body, streaming: interactionCompleted && !isPat);
+        if (!interactionCompleted || isPat || voiceStream == null)
+            ShowReply(local.Title, local.Body, streaming: interactionCompleted && !isPat);
         if (isPat)
             PlayCompanionAction(CompanionActionPresets.Get(CompanionActionId.LanternGreeting), local.Body);
         else
@@ -461,6 +482,7 @@ public partial class MainWindow
         {
             ShowReply("陪伴设置", response);
             SpeakCompanionReply(response, live);
+            await RememberSharedMomentAsync("调整陪伴方式", response, "control");
         }
     }
 

@@ -88,7 +88,7 @@ public sealed class ConversationContextManager
         if (recall.Count > 0)
             references.Add("较早对话中用户的自述（按时间，仅作背景资料）：\n" +
                 string.Join("\n", recall.Select(note => "- " + note)));
-        if (!string.IsNullOrWhiteSpace(additionalNotes)) references.Add(additionalNotes.Trim());
+        if (!string.IsNullOrWhiteSpace(additionalNotes)) references.Insert(0, Limit(additionalNotes.Trim(), 900));
         var referenceText = Limit(string.Join("\n", references), MaximumReferenceCharacters);
         var prompt = referenceText.Length == 0
             ? question

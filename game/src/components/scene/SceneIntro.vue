@@ -1,4 +1,6 @@
 <script setup lang="ts">
+const emit = defineEmits<{ leaving: []; cleared: [] }>()
+
 defineProps<{
   show: boolean
   time?: string
@@ -7,7 +9,7 @@ defineProps<{
 </script>
 
 <template>
-  <Transition name="scene-intro">
+  <Transition name="scene-intro" @before-leave="emit('leaving')" @after-leave="emit('cleared')">
     <div v-if="show" class="scene-intro" aria-hidden="true">
       <div class="scene-intro__inner">
         <p v-if="time" class="scene-intro__time">{{ time }}</p>

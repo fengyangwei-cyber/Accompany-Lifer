@@ -85,6 +85,24 @@ internal static class PlannerChecks
                 DocumentCreationService.ResolveOutputDirectory("帮我写一份文档") !=
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "有灵生成"))
                 throw new InvalidDataException("Document destination was not resolved from the explicit user location.");
+            foreach (var ext in new[] { "txt", "md", "docx" })
+            {
+                var command = $"帮我在桌面创建 心愿.{ext}，内容：今天辛苦了。";
+                if (!DocumentCreationService.TryParseLiteral(command, out var filePlan, out var body) ||
+                    filePlan.FileName != "心愿." + ext || body != "今天辛苦了。")
+                    throw new InvalidDataException("文件要求识别出错");
+                var saved = DocumentCreationService.CreateAsync(command, filePlan.Format, filePlan.FileName,
+                    DateTimeOffset.Now, default, outputDirectory: output, literal: body).GetAwaiter().GetResult();
+                if (CodexTasks.ReadDocument(saved.Path) != body) throw new InvalidDataException("本机正文不一致");
+            }
+            if (!DocumentCreationService.TryParseLiteral("在桌面创建一个叫想念的文件", out var plain, out var empty) ||
+                plain.FileName != "想念.txt" || empty.Length != 0 ||
+                DocumentCreationService.TryParseLiteral("还记得昨天创建的文件吗", out _, out _) ||
+                DocumentCreationService.TryParseLiteral("创建 ../别处.txt", out _, out _))
+                throw new InvalidDataException("本机创建指令边界出错");
+            var blank = DocumentCreationService.CreateAsync("创建空白文件", plain.Format, plain.FileName,
+                DateTimeOffset.Now, default, outputDirectory: output, literal: empty).GetAwaiter().GetResult();
+            if (new FileInfo(blank.Path).Length != 0) throw new InvalidDataException("空白文件不正确");
             var created = DocumentCreationService.CreateAsync(
                 "写一份季度项目总结", "docx", "季度项目总结", DateTimeOffset.Now,
                 default, (_, _) => Task.FromResult("季度项目总结\n第一段\n第二段"), output)

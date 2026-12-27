@@ -212,14 +212,25 @@ internal partial class TaskDesk : Window
         catch (System.ComponentModel.Win32Exception) { Status.Text = "未能打开浏览器。"; }
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e)
+    internal Func<CreatedDocument, Task>? DocumentSaved { get; init; }
+
+    private async void Save_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrWhiteSpace(Output.Text)) { Status.Text = "还没有可保存的正文。"; return; }
         var dialog = new Microsoft.Win32.SaveFileDialog
             { Filter = "Word 纯文本稿|*.docx|Markdown|*.md|文本|*.txt", FileName = "有灵新稿", OverwritePrompt = false };
         if (dialog.ShowDialog(this) != true) return;
-        try { CodexTasks.SaveCopy(dialog.FileName, Output.Text); Status.Text = "已保存新稿，原文档保持不变。"; }
+        try
+        {
+            var path = dialog.FileName;
+            CodexTasks.SaveCopy(path, Output.Text);
+            Status.Text = $"已保存新稿到 {path}，正在回读。";
+            var saved = CodexTasks.ReadDocument(path);
+            Status.Text = $"已回读确认新稿，保存位置：{path}";
+            if (DocumentSaved != null)
+                await DocumentSaved(new(Path.GetExtension(path).TrimStart('.'), Path.GetFileNameWithoutExtension(path), path, saved.Length));
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
-        { Status.Text = "保存失败，请选一个不存在的新文件名。"; }
+        { Status.Text = "保存或回读失败，请检查目标文件和访问权限。"; }
     }
 }

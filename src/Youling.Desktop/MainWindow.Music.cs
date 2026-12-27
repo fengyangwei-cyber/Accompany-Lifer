@@ -60,6 +60,7 @@ public partial class MainWindow
         {
             _musicStop = null;
             MusicFeedback(answer);
+            _ = RememberSharedMomentAsync("和鲸鲸一起听歌", "音乐操作的实际反馈：" + answer, "music");
             _watchMusic = true;
             _nextMusicCheck = 0;
             CheckMusic();

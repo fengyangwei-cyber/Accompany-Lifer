@@ -11,6 +11,35 @@ internal sealed record CreatedDocument(string Format, string Title, string Path,
 /// </summary>
 internal static class DocumentCreationService
 {
+    // Explicitly named local files never need a planner or a remote text generator.
+    internal static bool TryParseLiteral(string text, out CompanionActionPlan plan, out string content)
+    {
+        plan = new(CompanionPlanAction.Chat, 0);
+        content = "";
+        if (text.Length > 40000) return false;
+        var input = Regex.Replace(text.Trim(),
+            @"^([^，,。！!：:\r\n]{0,24}?(?:创建|新建|建立)(?:一个|个|一份)?(?:名为|叫做|叫))([\p{L}\p{N}_-]{1,40})的(?:文本)?文件(?=[，,。！!]|$)",
+            "$1$2.txt", RegexOptions.None, TimeSpan.FromMilliseconds(150));
+        var match = Regex.Match(input,
+            @"^(?:鲸鲸[，, ]*)?(?:请你?|麻烦你)?(?:帮我|给我)?(?:在(?:我的)?(?:桌面|下载|文档)(?:上|文件夹|目录|里)?(?:帮我|给我)?)?" +
+            @"(?:新建|创建|建立)(?:一个|一份|个)?(?:空白|空)?(?:文本文件|文件|文档)?[，, ]*(?:名称为|名字叫|名为|叫做|叫|文件名为)?[「《“""]?" +
+            @"(?<name>[\p{L}\p{N}_\-· ][\p{L}\p{N}_\-· .]{0,47}\.(?<format>txt|md|docx))[」》”""]?(?:的)?(?:文本文件|文件|文档)?" +
+            @"(?:[，, ]*(?:保存在|保存到|放在|放到)(?:我的)?(?:桌面|下载|文档)(?:上|文件夹|目录|里)?)?" +
+            @"(?:[，, ]*(?:文件内容为|内容为|内容是|内容|写入|写上|正文)[：: ]*(?<body>.+)|[。！!]?)$",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline, TimeSpan.FromMilliseconds(150));
+        if (!match.Success) return false;
+        var name = match.Groups["name"].Value.Trim();
+        var instruction = input;
+        if (match.Groups["body"].Success)
+        {
+            content = match.Groups["body"].Value;
+            instruction = instruction[..match.Groups["body"].Index];
+        }
+        plan = new(CompanionPlanAction.CreateDocument, 1, Instruction: instruction,
+            Format: match.Groups["format"].Value.ToLowerInvariant(), FileName: name);
+        return true;
+    }
+
     public static async Task<CreatedDocument> CreateAsync(
         string instruction,
         string format,
@@ -18,7 +47,7 @@ internal static class DocumentCreationService
         DateTimeOffset now,
         CancellationToken token,
         Func<string, CancellationToken, Task<string>>? generate = null,
-        string? outputDirectory = null)
+        string? outputDirectory = null, string? literal = null)
     {
         format = format.Trim().TrimStart('.').ToLowerInvariant();
         if (format is not ("docx" or "md" or "txt"))
@@ -32,24 +61,33 @@ internal static class DocumentCreationService
         var directory = !string.IsNullOrWhiteSpace(outputDirectory)
             ? outputDirectory
             : ResolveOutputDirectory(cleanInstruction);
-        Directory.CreateDirectory(directory);
-        var path = NewPath(directory, title, format);
+        if (string.IsNullOrWhiteSpace(directory)) throw new IOException("未找到目标文件夹。");
+        token.ThrowIfCancellationRequested();
 
         var prompt =
             "请直接完成下面这份文档，输出可以放进最终文件的完整正文。只输出正文，不解释过程，不使用 Markdown 代码围栏，"
             + "不要声称已经创建或保存文件；表格用清晰的纯文本行表示。\n\n用户要求：" + cleanInstruction;
-        var content = (await generate(prompt, token)).Trim();
-        if (content.Length is < 2 or > 40000)
+        var content = literal ?? (await generate(prompt, token)).Trim();
+        if (content.Length > 40000 || literal == null && content.Length == 0)
             throw new InvalidDataException("生成的文档为空或超过 4 万字。");
         token.ThrowIfCancellationRequested();
-        CodexTasks.SaveCopy(path, content);
-        var verify = CodexTasks.ReadDocument(path).ReplaceLineEndings("\n").Trim();
-        if (!string.Equals(verify, content.ReplaceLineEndings("\n").Trim(), StringComparison.Ordinal))
+        Directory.CreateDirectory(directory);
+        var path = NewPath(directory, title, format);
+        var staging = Path.Combine(directory, $".jingjing-{Guid.NewGuid():N}.{format}");
+        try
         {
-            try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            throw new InvalidDataException("新文档回读内容不一致。");
+            CodexTasks.SaveCopy(staging, content);
+            var verify = CodexTasks.ReadDocument(staging, allowEmpty: literal != null);
+            if (verify.ReplaceLineEndings("\n") != content.ReplaceLineEndings("\n"))
+                throw new InvalidDataException("新文档回读内容不一致。");
+            token.ThrowIfCancellationRequested();
+            File.Move(staging, path, overwrite: false);
+            return new(format, Path.GetFileNameWithoutExtension(path), path, content.Length);
         }
-        return new(format, title, path, content.Length);
+        finally
+        {
+            try { File.Delete(staging); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
     }
 
     private static string SafeStem(string? requested, DateTimeOffset now)
@@ -64,7 +102,9 @@ internal static class DocumentCreationService
             stem.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ||
             stem.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
             stem = Path.GetFileNameWithoutExtension(stem);
-        if (stem.Length == 0) stem = "有灵文档-" + now.ToString("yyyyMMdd-HHmmss");
+        if (Regex.IsMatch(stem, @"^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)", RegexOptions.IgnoreCase))
+            stem = "_" + stem;
+        if (stem.Length == 0) stem = "鲸鲸文档-" + now.ToString("yyyyMMdd-HHmmss");
         if (stem.Length > 48) stem = stem[..48].TrimEnd();
         return stem;
     }

@@ -78,6 +78,7 @@ public partial class MainWindow
             + "• 只读取指定游戏页面此刻已经显示的文字、说话人、动作指示和选项，不截图、不读存档、不看未来分支或隐藏结局。\n"
             + "• 每段只在本机确认文字稳定后处理；有选项时优先理解，普通对白约十八秒最多理解一次，每小时最多二十四次。\n"
             + "• 当前和最近几段已读的文字会交给 DeepSeek，按现有云端额度计费；原始页面内容不写入桌宠日志。\n"
+            + "• 若开启共同记忆，已读章节、讨论和确认的选择会写入本机记忆册。\n"
             + "• 它会在值得时接一句或提出建议，不会自行选择。你说“你来选”后仍会看到具体选项和二次确认，确认后它才会点击唯一匹配的选项。\n"
             + "• 随时说“结束共同故事”、点桌宠右键入口或按 Esc 停止。停止后不再读取游戏页面。",
             "和鲸鲸一起进入共同故事？", MessageBoxButton.OKCancel, MessageBoxImage.Information);
@@ -221,6 +222,7 @@ public partial class MainWindow
             if (!userRequested && reply.SpeakNow && reply.Text.Length > 0 && CanComment)
             {
                 ShowSceneNote(reply.Text, null, _preferences.ReadAloud);
+                _ = RememberSharedMomentAsync("一起读故事", snapshot.Chapter + "，鲸鲸说：" + reply.Text, "story:comment");
                 Pose(reply.PreferredChoiceId.Length > 0 ? PetExpression.Curious : PetExpression.Caring,
                     PetMotionCue.Observe);
             }
@@ -275,6 +277,7 @@ public partial class MainWindow
             ShowReply(_preferences.Name, answer);
             Pose(PetExpression.Caring, PetMotionCue.Settle);
             SpeakCompanionReply(answer, live);
+            await RememberInteractionAsync(message, CancellationToken.None, answer, "一起商量故事", "story:talk");
         }
         catch (OperationCanceledException)
         {
@@ -363,6 +366,7 @@ public partial class MainWindow
             ShowReply(_preferences.Name, done);
             Pose(PetExpression.Happy, PetMotionCue.Play);
             SpeakCompanionReply(done, live);
+            await RememberSharedMomentAsync("共同故事 · 我们的选择", "一起选择了「" + preferred.Text + "」。", "story:choice");
         }
         catch (OperationCanceledException)
         {
@@ -408,6 +412,8 @@ public partial class MainWindow
     private void RememberVisibleBeat(CommonStorySnapshot snapshot)
     {
         if (_commonStoryEarlier.Any(item => item.StableKey == snapshot.StableKey)) return;
+        if (_commonStoryEarlier.LastOrDefault()?.Chapter != snapshot.Chapter && !string.IsNullOrWhiteSpace(snapshot.Chapter))
+            _ = RememberSharedMomentAsync("和鲸鲸一起开店", "一起读到了《万物告白事务所》" + snapshot.Chapter, "story:chapter");
         _commonStoryEarlier.Enqueue(snapshot);
         while (_commonStoryEarlier.Count > 6) _commonStoryEarlier.Dequeue();
     }

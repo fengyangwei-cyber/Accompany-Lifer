@@ -56,8 +56,9 @@ it('系统旁白会显示 lines 中的提醒，而不是只显示标题', async 
   box.unmount()
 })
 
-async function setupOffice() {
+async function setupOffice(voiceEnabled = true) {
   const pinia = createPinia()
+  useSettingsStore(pinia).voiceEnabled = voiceEnabled
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push('/office')
   await router.isReady()
@@ -124,8 +125,8 @@ async function advanceUntil(
 }
 
 describe('/office 与 /workbench 界面接线', () => {
-  it('台词还在逐字显示时，第一次鼠标点击只补全当前句，不误跳到下一位说话人', async () => {
-    const { wrapper, game } = await setupOffice()
+  it('关闭配音后台词还在逐字显示时，第一次鼠标点击只补全当前句，不误跳到下一位说话人', async () => {
+    const { wrapper, game } = await setupOffice(false)
 
     for (let step = 0; step < 4 && !wrapper.find('.dialogue-box').exists(); step += 1) {
       const stageNarration = wrapper.find('.stage-narration')

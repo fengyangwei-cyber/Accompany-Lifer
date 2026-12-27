@@ -12,7 +12,7 @@ internal static class CodexTasks
 {
     private static readonly XNamespace Word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
-    public static string ReadDocument(string file)
+    public static string ReadDocument(string file, bool allowEmpty = false)
     {
         if (new FileInfo(file).Length > 12_000_000) throw new InvalidDataException();
         var ext = Path.GetExtension(file).ToLowerInvariant();
@@ -31,7 +31,7 @@ internal static class CodexTasks
         }
         else if (ext is ".txt" or ".md") text = File.ReadAllText(file, new UTF8Encoding(false, true));
         else throw new InvalidDataException();
-        if (string.IsNullOrWhiteSpace(text) || text.Length > 40000) throw new InvalidDataException();
+        if ((!allowEmpty && string.IsNullOrWhiteSpace(text)) || text.Length > 40000) throw new InvalidDataException();
         return text;
     }
 
@@ -69,6 +69,15 @@ internal static class CodexTasks
         Add("word/document.xml", new XElement(Word + "document", new XAttribute(XNamespace.Xmlns + "w", Word), body).ToString());
     }
 
+    private static async Task<string> GenerateViaCloudAsync(string prompt, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var cloud = new DeepSeekTextClient();
+        return await cloud.CompleteAsync(
+            "你是桌面伙伴的创作与整理能力。只输出给用户看的结果，不展示工具、模型或过程，不声称修改了文件。",
+            prompt, token);
+    }
+
     internal static string ResolveCli()
     {
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenAI", "Codex", "bin");
@@ -80,7 +89,12 @@ internal static class CodexTasks
 
     public static async Task<string> RunAsync(string prompt, CancellationToken token)
     {
-        var cli = ResolveCli();
+        string cli;
+        try { cli = ResolveCli(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return await GenerateViaCloudAsync(prompt, token);
+        }
         var root = Directory.CreateTempSubdirectory("YoulingTask-");
         var result = Path.Combine(root.FullName, "answer.txt");
         try
@@ -113,10 +127,7 @@ internal static class CodexTasks
             {
                 // 桌面版与独立 CLI 的登录状态可能不同。独立 CLI 未登录时，
                 // 自动使用已经配置的 DeepSeek 完成同一任务，不再让用户二次登录。
-                using var cloud = new DeepSeekTextClient();
-                return await cloud.CompleteAsync(
-                    "你是桌面伙伴的创作与整理能力。只输出给用户看的结果，不展示工具、模型或过程，不声称修改了文件。",
-                    prompt, token);
+                return await GenerateViaCloudAsync(prompt, token);
             }
             var answer = await File.ReadAllTextAsync(result, token);
             return !string.IsNullOrWhiteSpace(answer) ? answer.Trim() : throw new InvalidDataException();

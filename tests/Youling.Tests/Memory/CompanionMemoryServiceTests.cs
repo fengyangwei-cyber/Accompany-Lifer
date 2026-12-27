@@ -298,6 +298,38 @@ public sealed class CompanionMemoryServiceTests : IDisposable
         Assert.Single(await pocket.ListAsync(PetId));
     }
 
+    [Fact]
+    public async Task EarlierGamesAndVerifiedFilesSurviveRestartAndUnrelatedChat()
+    {
+        var service = await CreateServiceAsync();
+        await service.RememberSharedExperienceAsync(PetId, "和鲸鲸下五子棋 · 第 1 回合",
+            "我下黑棋 H8，鲸鲸下白棋 I8。", "game:gomoku", Now);
+        await service.RememberSharedExperienceAsync(PetId, "和鲸鲸下五子棋 · 我赢了",
+            "黑棋连成五子。", "game:gomoku", Now.AddSeconds(1));
+        await service.RememberSharedExperienceAsync(PetId, "和鲸鲸一起完成文档",
+            @"已回读确认《心愿.txt》，保存位置：%USERPROFILE%\Desktop\心愿.txt", "create-document", Now.AddSeconds(2));
+        for (int i = 0; i < 26; i++)
+            await service.RememberSharedExperienceAsync(PetId, "聊天", "今天没有再下五子棋。", "chat", Now.AddMinutes(i + 1));
+
+        var reopened = await CreateServiceAsync();
+        var records = await reopened.ListForUserAsync(PetId);
+        var later = Now.AddHours(1);
+        var game = SharedExperienceRecall.Answer(records, "还记得我们下过五子棋吗？", later);
+        Assert.Contains("你赢了", game);
+        Assert.Contains("H8", game);
+        Assert.Contains("你赢了", SharedExperienceRecall.Answer(records, "上次谁赢了？", later));
+        Assert.Contains("心愿.txt", SharedExperienceRecall.Answer(records, "我们刚才创建了什么文件？", later));
+        Assert.Null(SharedExperienceRecall.Answer(records, "还记得别的文件.txt吗？", later));
+        Assert.Null(SharedExperienceRecall.Answer(records, "昨天我们下过棋吗", later));
+        Assert.Null(SharedExperienceRecall.Answer(records, "陪我下五子棋", later));
+        Assert.Null(SharedExperienceRecall.Answer(records.Select(m => m with { MentionDisabled = true }), "谁赢了", later));
+        Assert.Null(SharedExperienceRecall.Answer(records.Select(m => m with { ExpiresAt = Now }), "谁赢了", later));
+        Assert.Null(SharedExperienceRecall.Answer(records.Select(m => m with { Sensitivity = MemorySensitivity.Sensitive }), "谁赢了", later));
+        await reopened.RememberSharedExperienceAsync(PetId, "和鲸鲸下五子棋 · 开局", "刚摆好棋盘。", "game:gomoku", later);
+        var updated = await reopened.ListForUserAsync(PetId);
+        Assert.Contains("还不知道结果", SharedExperienceRecall.Answer(updated, "我们下棋谁赢了", later));
+    }
+
     private async Task<CompanionMemoryService> CreateServiceAsync()
     {
         var service = StoreServiceWith(Store());

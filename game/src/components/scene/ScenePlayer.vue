@@ -435,6 +435,7 @@ function formatTime(iso: string) {
 // ---- 演出状态机：黑场过渡、幕间字幕、骤停闪、音频联动 ----
 const blackout = ref(false)
 const introVisible = ref(false)
+const introLeaving = ref(false)
 const cutoffFlash = ref(false)
 
 let introTimer: ReturnType<typeof setTimeout> | null = null
@@ -610,6 +611,8 @@ onBeforeUnmount(() => {
       :override-key="bgOverride || undefined"
     />
     <SceneIntro
+      @leaving="introLeaving = true"
+      @cleared="introLeaving = false"
       :show="introVisible && !vignette"
       :time="game.scene?.meta.time"
       :location="game.scene?.meta.location"
@@ -786,6 +789,7 @@ onBeforeUnmount(() => {
           <DialogueBox
             v-else-if="dialogueNode"
             ref="dialogueBoxRef"
+            :voice-blocked="blackout || introLeaving || (introVisible && !vignette)"
             :node="dialogueNode"
             :layer="game.currentLayer"
             @advance="tryAdvance"

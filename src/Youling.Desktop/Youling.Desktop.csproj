@@ -27,6 +27,7 @@
       <Link>assets\rigs\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="Assets/theater/*.mp3" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Assets/gallery*.png;Assets/jingjing*.png" />
     <Content Include="Assets\vrm\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
