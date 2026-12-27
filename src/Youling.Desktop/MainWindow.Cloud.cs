@@ -418,7 +418,7 @@ public partial class MainWindow
                 jpeg: Convert.ToBase64String(jpeg), modeHint: LookContext, rememberTurn: true);
             if (!source.IsCancellationRequested)
             {
-                var (answer, summary) = SplitLookReply(result);
+                var (answer, summary) = SplitLookReply(result, PreviewLookQuestion);
                 if (_cloud.AllowMemory && summary.Length > 0)
                 {
                     _activityMemory.Record(sample.Scene, summary, "", DateTimeOffset.Now);

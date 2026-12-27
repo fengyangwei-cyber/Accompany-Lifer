@@ -83,7 +83,7 @@ public partial class MainWindow
             if (_closed || _petProbe == null) return;
             Interrupt();
             if (_hasReply) AddLine(ReplyBody.Text, false);
-            const string request = "看一眼当前窗口，告诉我你注意到了什么。";
+            const string request = DirectLookQuestion;
             AddLine(request, true);
             _plannerLastUser = request;
             _plannerLastMode = "action";

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using Youling.Desktop.Integration;
 
 internal static class PlannerChecks
@@ -23,6 +24,17 @@ internal static class PlannerChecks
         if (Youling.Desktop.MainWindow.SplitLookReply("看到了。\r\n摘要：正在编程") != ("看到了。", "正在编程") ||
             Youling.Desktop.MainWindow.SplitLookReply("画面有点模糊。") != ("画面有点模糊。", ""))
             throw new InvalidDataException("即时看屏的语音内容应与记忆摘要分开");
+        var paper = Youling.Desktop.MainWindow.LimitLookAnswer(
+            "### 整体分析\n**首先**，画面左侧呈现了项目目录。\n**其次**，中间区域展示了正在编辑的源代码。\n**最后**，右侧还有终端输出。\n综上，这是一次软件开发活动。",
+            Youling.Desktop.MainWindow.DirectLookQuestion);
+        if (paper.Length > 90 || Regex.Matches(paper, "[。！？!?]").Count > 2 ||
+            paper.Contains("###") || paper.Contains("**") || paper.Contains("综上"))
+            throw new InvalidDataException("单次看屏应压成自然的一两句话");
+        var help = Youling.Desktop.MainWindow.LimitLookAnswer(
+            "这是依赖缺失导致的报错。先运行安装命令补齐依赖。然后重新启动项目。最后检查日志里是否还有红色错误。再逐项核对环境变量。",
+            "帮我看下这个报错，怎么解决？");
+        if (help.Length > 150 || Regex.Matches(help, "[。！？!?]").Count > 3 || help.Contains("最后检查"))
+            throw new InvalidDataException("明确求助报错时应保留关键原因和一个下一步");
         if (DocumentCreationService.ResolveOutputDirectory("放在桌面", "保存到下载目录") !=
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory))
             throw new InvalidDataException("保存位置应优先使用用户原话");
