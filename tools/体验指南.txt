@@ -1,4 +1,4 @@
-﻿鲸鲸在场  |  Windows 体验指南
+﻿STILL HERE · STILL HERE · 鲸鲸在场  |  Windows 体验指南
 
 想体验 AI 伴侣，请先配置自己的 DeepSeek API Key。
 没有 Key 也可以看到鲸鲸、体验动作和小剧场、玩完整剧情、听剧本配音。

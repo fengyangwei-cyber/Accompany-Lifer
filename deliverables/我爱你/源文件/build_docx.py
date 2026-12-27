@@ -189,7 +189,7 @@ def add_bullet(doc, text: str, number: int | None = None):
     p.paragraph_format.left_indent = Cm(0.7)
     p.paragraph_format.first_line_indent = Cm(-0.55)
     p.paragraph_format.space_after = Pt(5)
-    p.paragraph_format.line_spacing = 1.45
+    p.paragraph_format.line_spacing = 1.32
     if number is None:
         lead = "•  "
         lead_color = AMBER
@@ -296,21 +296,21 @@ def add_cover(doc, title, kind, kicker):
     p = qc.paragraphs[0]
     p.paragraph_format.space_after = Pt(4)
     p.paragraph_format.line_spacing = 1.55
-    run = p.add_run("有些话，人没说出口。")
+    run = p.add_run("故事落幕之后，我依然在场。")
     set_font(run, size=16, bold=True, color=INK)
     p = qc.add_paragraph()
     p.paragraph_format.space_after = Pt(12)
     p.paragraph_format.line_spacing = 1.55
-    run = p.add_run("陪在身边的旧物，却记了一辈子。")
+    run = p.add_run("The story ends. I’m still here.")
     set_font(run, size=16, bold=True, color=INK)
     p = qc.add_paragraph()
     p.paragraph_format.space_after = Pt(0)
-    run = p.add_run("——《万物告白事务所》")
+    run = p.add_run("跨越虚拟与现实的 AI 伴侣")
     set_font(run, size=9.5, color=MUTED)
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     p.paragraph_format.space_before = Pt(18)
-    run = p.add_run("有灵 × 万物告白事务所\n可运行 Demo · 2026")
+    run = p.add_run("STILL HERE · 鲸鲸在场\n可运行 Demo · 2026")
     set_font(run, size=9, color=MUTED)
     doc.add_page_break()
 
@@ -319,9 +319,9 @@ def setup_document(kind: str, title: str):
     doc = Document()
     props = doc.core_properties
     props.title = title
-    props.subject = "有灵 · 共同故事，主题词“我爱你”"
-    props.author = "有灵 × 万物告白事务所"
-    props.keywords = "有灵,共同故事,万物告白事务所,我爱你,互动叙事"
+    props.subject = "STILL HERE · 鲸鲸在场，主题词“我爱你”"
+    props.author = "STILL HERE · 鲸鲸在场"
+    props.keywords = "STILL HERE,鲸鲸在场,共同故事,万物告白事务所,我爱你,互动叙事"
     props.comments = "面向产品体验与比赛评审的项目交付文档"
     section = doc.sections[0]
     section.page_width = Cm(21)
@@ -338,7 +338,7 @@ def setup_document(kind: str, title: str):
     normal._element.rPr.rFonts.set(qn("w:eastAsia"), FONT_CJK)
     normal.font.size = Pt(10.5)
     normal.font.color.rgb = rgb(INK)
-    normal.paragraph_format.line_spacing = 1.48
+    normal.paragraph_format.line_spacing = 1.30
     normal.paragraph_format.space_after = Pt(6)
 
     for style_name, size, color in (("Heading 1", 20, INK), ("Heading 2", 13.5, BLUE), ("Heading 3", 11.5, AMBER)):
@@ -352,14 +352,14 @@ def setup_document(kind: str, title: str):
     header = section.header
     hp = header.paragraphs[0]
     hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    hr = hp.add_run("有灵 × 万物告白事务所    共同故事 · 我爱你")
+    hr = hp.add_run("STILL HERE · 鲸鲸在场    共同故事 · 我爱你")
     set_font(hr, size=8, color=MUTED)
     add_bottom_border(hp, color=LINE, size=5, space=5)
 
     footer = section.footer
     fp = footer.paragraphs[0]
     fp.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    fr = fp.add_run("有灵 · 共同故事")
+    fr = fp.add_run("STILL HERE · 鲸鲸在场")
     set_font(fr, size=8.5, color=MUTED)
     tab_run = fp.add_run("\t                                      ")
     set_font(tab_run, size=8.5, color=MUTED)
@@ -369,7 +369,7 @@ def setup_document(kind: str, title: str):
         doc,
         title,
         kind,
-        "有灵 × 万物告白事务所",
+        "STILL HERE · 鲸鲸在场",
     )
     return doc
 
@@ -492,16 +492,16 @@ if __name__ == "__main__":
     out_dir = source_dir.parent
     build(
         source_dir / "项目设计说明.md",
-        out_dir / "有灵_共同故事_项目设计说明.docx",
+        out_dir / "STILL HERE_项目设计说明.docx",
         "项目设计说明",
         "项目设计说明",
-        {"03 一次共同游玩怎样发生", "05 使用方式和体验边界"},
+        {"02  南站的雨，落到了你的窗台上","03  从第一次开店到最后一声晚安"},
         set(),
     )
     build(
         source_dir / "视频导演脚本_我爱你.md",
         out_dir / "我爱你_视频导演脚本.docx",
-        "视频导演脚本与录制执行表",
+        "视频导演脚本与成片时间表",
         "视频导演脚本",
-        {"五、逐镜头脚本"},
+        {"02  一把伞和一盘棋","03  故事落幕之后"},
     )
