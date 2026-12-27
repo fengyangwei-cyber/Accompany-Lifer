@@ -41,6 +41,9 @@ public sealed class ProviderTransientException(string message) : Exception(messa
 /// <summary>供应商永久错误。异常文本不会直接返回给客户端或写入日志。</summary>
 public sealed class ProviderPermanentException(string message) : Exception(message);
 
+/// <summary>本机用量额度阻止了调用；额度调整后应能立即恢复，不应触发供应商熔断。</summary>
+public sealed class ProviderQuotaException(string message) : Exception(message);
+
 public enum ProviderExecutionStatus
 {
     Succeeded,

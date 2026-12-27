@@ -390,6 +390,18 @@ public partial class MainWindow
                 {
                     OperationCanceledException => "对话等待超时，请稍后再试。",
                     ArgumentException => "消息格式不符合要求，请缩短或修改后重试。",
+                    DialogueGatewayException { Code: "provider_quota_reached" or "quota_exceeded" } =>
+                        "云端额度已到当前上限，请在云端设置调整额度或等待额度恢复。",
+                    DialogueGatewayException { Code: "provider_timeout" } =>
+                        "这次等待云端回复超时了，请稍后再试。",
+                    DialogueGatewayException { Code: "provider_circuit_open" } =>
+                        "云端连接正在恢复，请稍等片刻再试。",
+                    DialogueGatewayException { Code: "provider_output_invalid" or "provider_stream_mismatch" } =>
+                        "这次云端回复没有通过校验，请再试一次。",
+                    DialogueGatewayException { Code: "gateway_not_configured" } =>
+                        "云端服务配置没有完成，请在云端设置中检查并重新保存。",
+                    DialogueGatewayException =>
+                        "云端暂时没有完成这次回复，请稍后再试。",
                     HttpRequestException { StatusCode: null } => "无法连接本机对话网关，请重启有灵。",
                     HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } => "请求太频繁，请稍等再试。",
                     _ => "未收到完整回复，请检查云端设置或稍后重试。"

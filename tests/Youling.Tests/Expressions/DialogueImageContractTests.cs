@@ -45,6 +45,19 @@ public sealed class DialogueImageContractTests
             client.AskAsync(new string('鲸', 501), default));
     }
 
+    [Fact]
+    public async Task GatewayErrorEventKeepsItsReasonInsteadOfBecomingMalformedData()
+    {
+        using var client = new DialogueClient(new Uri("http://127.0.0.1:43123"),
+            new string('s', 64), new ErrorStreamHandler());
+
+        var error = await Assert.ThrowsAsync<DialogueGatewayException>(() =>
+            client.AskAsync("你好", default));
+
+        Assert.Equal("provider_quota_reached", error.Code);
+        Assert.False(error.Retryable);
+    }
+
     private sealed class StreamHandler : HttpMessageHandler
     {
         public string? Prompt { get; private set; }
@@ -87,5 +100,38 @@ public sealed class DialogueImageContractTests
             Content = new StringContent(JsonSerializer.Serialize(value, GatewayJson.Options),
                 Encoding.UTF8, "application/json")
         };
+    }
+
+    private sealed class ErrorStreamHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsolutePath == "/v1/auth/device-token")
+            {
+                var token = new DeviceTokenResponse(1, "test-token",
+                    DateTimeOffset.UtcNow.AddMinutes(5), ["tasks.execute"]);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        JsonSerializer.Serialize(token, GatewayJson.Options),
+                        Encoding.UTF8, "application/json")
+                };
+            }
+
+            using var body = JsonDocument.Parse(
+                await request.Content!.ReadAsStringAsync(cancellationToken));
+            var requestId = body.RootElement.GetProperty("requestId").GetGuid();
+            var error = new GatewayStreamEvent(1, requestId, 1,
+                GatewayStreamEventType.Error, null, null,
+                new GatewayStreamError("provider_quota_reached", false));
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    JsonSerializer.Serialize(error, GatewayJson.Options) + "\n",
+                    Encoding.UTF8, "application/x-ndjson")
+            };
+        }
     }
 }

@@ -231,6 +231,30 @@ public sealed class ProviderExecutionService(
                     callerCancellation).ConfigureAwait(false);
                 return;
             }
+            catch (ProviderQuotaException)
+            {
+                ticket.Abandon();
+                sequence = await WriteErrorAsync(
+                    writer,
+                    sequence,
+                    attempt,
+                    "provider_quota_reached",
+                    retryable: false,
+                    callerCancellation).ConfigureAwait(false);
+                return;
+            }
+            catch (ProviderPermanentException)
+            {
+                ticket.Abandon();
+                sequence = await WriteErrorAsync(
+                    writer,
+                    sequence,
+                    attempt,
+                    "provider_failed",
+                    retryable: false,
+                    callerCancellation).ConfigureAwait(false);
+                return;
+            }
             catch (Exception)
             {
                 ticket.Fail();

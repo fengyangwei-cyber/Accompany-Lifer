@@ -153,6 +153,34 @@ public sealed class B6GatewayExecutionTests
     }
 
     [Fact]
+    public async Task QuotaFailures_DoNotOpenProviderCircuit()
+    {
+        var routeOptions = GatewayTestOptions.Route();
+        var runtime = GatewayTestOptions.Runtime(routeOptions);
+        runtime.MaximumAttempts = 1;
+        runtime.CircuitFailureThreshold = 1;
+        runtime.CircuitOpenSeconds = 60;
+        var clock = new FakeGatewayClock(Start);
+        var adapter = new FakeModelProviderAdapter(
+            routeOptions.AdapterId,
+            GatewayTaskKind.Dialogue);
+        adapter.Handler = (_, cancellationToken) =>
+            ThrowQuotaAsync(cancellationToken);
+        var service = new ProviderExecutionService(
+            new ProviderCircuitBreaker(GatewayTestOptions.Options(runtime), clock),
+            GatewayTestOptions.Options(runtime));
+        var route = new ResolvedProviderRoute(routeOptions, adapter);
+        var invocation = CreateInvocation();
+
+        var failed = await CollectAsync(service, route, invocation);
+        var recovered = await CollectAsync(service, route, invocation);
+
+        Assert.Equal("provider_quota_reached", Assert.Single(failed).Error?.Code);
+        Assert.Equal("provider_quota_reached", Assert.Single(recovered).Error?.Code);
+        Assert.Equal(2, adapter.Calls);
+    }
+
+    [Fact]
     public async Task Quota_LimitsConcurrencyRequestsAndOutputUnits_ThenReleases()
     {
         var runtime = GatewayTestOptions.Runtime();
@@ -307,6 +335,12 @@ public sealed class B6GatewayExecutionTests
         CancellationToken cancellationToken) =>
         new ThrowingProviderStream(
             new ProviderTransientException("transient before output"),
+            cancellationToken);
+
+    private static IAsyncEnumerable<ProviderStreamChunk> ThrowQuotaAsync(
+        CancellationToken cancellationToken) =>
+        new ThrowingProviderStream(
+            new ProviderQuotaException("local quota reached"),
             cancellationToken);
 
     private sealed record ExecutionContext(

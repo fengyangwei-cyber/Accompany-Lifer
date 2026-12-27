@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
+using Youling.Application.Expressions;
 using Youling.Application.Life;
 using Youling.Application.Memory;
 using Youling.Contracts.Sensing;
@@ -261,9 +262,20 @@ public partial class MainWindow
         {
             if (watch != _watch || watch.IsCancellationRequested) return;
             session.AnalysisFailed(Environment.TickCount64);
-            _sceneText = ex is JsonException or InvalidDataException
-                ? "自主陪伴中 · 云端返回格式异常，稍后我会自己再试"
-                : "自主陪伴中 · 云端连接暂时中断，稍后我会自己再试";
+            _sceneText = ex switch
+            {
+                DialogueGatewayException { Code: "provider_timeout" } =>
+                    "自主陪伴中 · 云端判断超时，稍后我会自己再试",
+                DialogueGatewayException { Code: "provider_output_invalid" or "provider_stream_mismatch" } =>
+                    "自主陪伴中 · 云端回复未通过校验，稍后我会自己再试",
+                DialogueGatewayException { Code: "provider_quota_reached" or "quota_exceeded" } =>
+                    "自主陪伴中 · 云端额度暂歇，本机仍陪着你",
+                DialogueGatewayException =>
+                    "自主陪伴中 · 云端连接暂时中断，稍后我会自己再试",
+                _ when ex is JsonException or InvalidDataException =>
+                    "自主陪伴中 · 云端返回格式异常，稍后我会自己再试",
+                _ => "自主陪伴中 · 云端连接暂时中断，稍后我会自己再试"
+            };
             UpdateLiveStatus();
         }
     }

@@ -13,7 +13,7 @@ public sealed class CloudBudget(string file)
     public void Record(DateTime now, CloudPreferences policy, long input = 0, long output = 0, bool reserve = true)
     {
         try { _ledger.Record(now, policy, input, output, reserve); }
-        catch (InvalidOperationException) { throw new ProviderPermanentException("Quota reached."); }
+        catch (InvalidOperationException) { throw new ProviderQuotaException("Quota reached."); }
     }
 }
 

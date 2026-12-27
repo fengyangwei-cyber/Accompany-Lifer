@@ -7,6 +7,14 @@ using Youling.Gateway.Protocol;
 
 namespace Youling.Application.Expressions;
 
+/// <summary>本机网关已经收到并明确报告的上游错误，不再当作格式错误处理。</summary>
+public sealed class DialogueGatewayException(string code, bool retryable)
+    : IOException($"Dialogue gateway reported {code}.")
+{
+    public string Code { get; } = code;
+    public bool Retryable { get; } = retryable;
+}
+
 public sealed class DialogueClient : IDisposable
 {
     private readonly HttpClient _http;
@@ -84,6 +92,9 @@ public sealed class DialogueClient : IDisposable
                 progress?.Invoke(deltas.ToString());
                 continue;
             }
+            if (item.Type == GatewayStreamEventType.Error)
+                throw new DialogueGatewayException(
+                    item.Error?.Code ?? "provider_failed", item.Error?.Retryable == true);
             if (item.Type != GatewayStreamEventType.Completed || item.StructuredOutput?.ReplyText is not { } answer
                 || string.IsNullOrWhiteSpace(answer) || answer.Length > task.MaxOutputCharacters
                 || (deltas.Length > 0 && answer != deltas.ToString())) throw new InvalidDataException();

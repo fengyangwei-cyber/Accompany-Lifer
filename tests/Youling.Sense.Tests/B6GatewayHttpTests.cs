@@ -172,7 +172,9 @@ public sealed class B6GatewayHttpTests
         await Assert.ThrowsAsync<ArgumentException>(() => client.AskAsync("我现在想死", default));
         Assert.Equal("新会话", handler.Messages[1].Text);
         handler.Truncate = true;
-        await Assert.ThrowsAsync<InvalidDataException>(() => client.AskAsync("断流", default));
+        var interrupted = await Assert.ThrowsAsync<Youling.Application.Expressions.DialogueGatewayException>(
+            () => client.AskAsync("断流", default));
+        Assert.Equal("provider_failed", interrupted.Code);
     }
 
     [Fact]
@@ -232,9 +234,9 @@ public sealed class B6GatewayHttpTests
         var start = new DateTime(2026, 1, 29);
         budget.Record(start, policy);
         budget.Record(start, policy, 50, 20, false);
-        Assert.Throws<ProviderPermanentException>(() => budget.Record(start, policy));
+        Assert.Throws<ProviderQuotaException>(() => budget.Record(start, policy));
         budget.Record(start.AddDays(1), policy);
-        Assert.Throws<ProviderPermanentException>(() => budget.Record(start.AddDays(2), policy));
+        Assert.Throws<ProviderQuotaException>(() => budget.Record(start.AddDays(2), policy));
         budget.Record(start.AddDays(3), policy);
     }
 
